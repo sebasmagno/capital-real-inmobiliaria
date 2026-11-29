@@ -19,7 +19,7 @@ export const uploadImages = multer({
   storage,
   fileFilter,
   limits: {
-    fileSize: 5 * 1024 * 1024, // Limitar a 5MB por imagen
-    files: 10 // Máximo 10 imágenes por subida
+    fileSize: 8 * 1024 * 1024, // Limitar a 8MB por imagen (el frontend además las optimiza a WebP)
+    files: 15 // Máximo 15 imágenes por subida (sincronizado con el frontend y adminRoutes)
   }
 });

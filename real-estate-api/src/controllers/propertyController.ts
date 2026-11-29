@@ -171,12 +171,9 @@ export const createProperty = async (req: Request, res: Response) => {
       featured
     } = req.body;
     
-    // Archivos de imagen subidos vía Multer (ahora en memoria)
+    // Archivos de imagen subidos vía Multer (en memoria, subidos en lotes controlados para cuidar la RAM)
     const files = req.files as Express.Multer.File[];
-    
-    // Subir cada archivo a Supabase Storage (o disco local)
-    const uploadPromises = files ? files.map(file => StorageService.uploadFile(file, 'properties')) : [];
-    const imageUrls = await Promise.all(uploadPromises);
+    const imageUrls = files ? await StorageService.uploadFilesBatch(files, 'properties') : [];
     
     const imagesData = imageUrls.map(url => ({ url }));
 
@@ -230,14 +227,17 @@ export const createProperty = async (req: Request, res: Response) => {
   }
 };
 
-// Endpoint Privado: Eliminar propiedad
+// Endpoint Privado: Eliminar propiedad (y limpiar sus imágenes de Supabase Storage)
 export const deleteProperty = async (req: Request, res: Response) => {
   const id = String(req.params.id);
   const user = (req as any).user;
   const agentId = String(user.id);
   const userRole = user.role;
 
-  const property = await prisma.property.findUnique({ where: { id } });
+  const property = await prisma.property.findUnique({
+    where: { id },
+    include: { images: true }
+  });
 
   if (!property) {
     return res.status(404).json({ success: false, error: 'Propiedad no encontrada' });
@@ -248,9 +248,15 @@ export const deleteProperty = async (req: Request, res: Response) => {
     return res.status(403).json({ success: false, error: 'No tienes permiso para eliminar esta propiedad' });
   }
 
+  // 1. Eliminar archivos físicos en Supabase Storage / disco local para no dejar imágenes huérfanas
+  if (property.images && property.images.length > 0) {
+    await Promise.all(property.images.map(img => StorageService.deleteFile(img.url)));
+  }
+
+  // 2. Eliminar la propiedad de la base de datos (las filas de Image se borran por onDelete: Cascade)
   await prisma.property.delete({ where: { id } });
 
-  res.json({ success: true, message: 'Propiedad eliminada correctamente' });
+  res.json({ success: true, message: 'Propiedad e imágenes eliminadas correctamente' });
 };
 
 // Endpoint Privado: Actualizar propiedad
@@ -360,18 +366,39 @@ export const updateProperty = async (req: Request, res: Response) => {
       updateData.longitude = parseOptionalFloat(longitude);
     }
 
-    if (files && files.length > 0) {
-      // 1. Eliminar imágenes anteriores
-      const deletePromises = existingProperty.images.map(img => StorageService.deleteFile(img.url));
-      await Promise.all(deletePromises);
+    // Gestión inteligente de imágenes al editar:
+    // Permite conservar imágenes actuales seleccionadas (keptImageUrls), borrar de Supabase las descartadas y sumar las nuevas
+    const rawKeptImages = req.body.keptImageUrls;
+    let keptUrls: string[] | null = null;
+    if (rawKeptImages !== undefined) {
+      keptUrls = parseAmenities(rawKeptImages);
+    }
 
-      // 2. Eliminar de la DB
+    if (keptUrls !== null) {
+      // Identificar qué imágenes existentes fueron eliminadas por el usuario en el formulario
+      const imagesToDelete = existingProperty.images.filter(img => !keptUrls!.includes(img.url));
+      if (imagesToDelete.length > 0) {
+        await Promise.all(imagesToDelete.map(img => StorageService.deleteFile(img.url)));
+        await prisma.image.deleteMany({
+          where: {
+            id: { in: imagesToDelete.map(img => img.id) }
+          }
+        });
+      }
+
+      // Si además subió archivos nuevos, los subimos en lotes y los agregamos a la propiedad
+      if (files && files.length > 0) {
+        const newImageUrls = await StorageService.uploadFilesBatch(files, 'properties');
+        updateData.images = {
+          create: newImageUrls.map(url => ({ url }))
+        };
+      }
+    } else if (files && files.length > 0) {
+      // Comportamiento fallback si no se envió keptImageUrls: reemplazar todas
+      await Promise.all(existingProperty.images.map(img => StorageService.deleteFile(img.url)));
       await prisma.image.deleteMany({ where: { propertyId: id } });
 
-      // 3. Subir nuevas
-      const uploadPromises = files.map(file => StorageService.uploadFile(file, 'properties'));
-      const imageUrls = await Promise.all(uploadPromises);
-      
+      const imageUrls = await StorageService.uploadFilesBatch(files, 'properties');
       updateData.images = {
         create: imageUrls.map(url => ({ url }))
       };

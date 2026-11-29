@@ -10,35 +10,54 @@ export class StorageService {
    * Sube un archivo a Supabase Storage (o a /uploads local si no hay credenciales) y retorna la URL pública
    */
   static async uploadFile(file: Express.Multer.File, folder: string = 'general'): Promise<string> {
-    const fileExt = file.originalname.split('.').pop();
+    const fileExt = (file.originalname.split('.').pop() || 'webp').toLowerCase();
     const fileName = `${uuidv4()}.${fileExt}`;
     const filePath = `${folder}/${fileName}`;
 
-    if (!supabase) {
-      const localDir = path.join(__dirname, '../../uploads', folder);
-      await fs.mkdir(localDir, { recursive: true });
-      await fs.writeFile(path.join(localDir, fileName), file.buffer);
-      return `/uploads/${filePath}`;
+    try {
+      if (!supabase) {
+        const localDir = path.join(__dirname, '../../uploads', folder);
+        await fs.mkdir(localDir, { recursive: true });
+        await fs.writeFile(path.join(localDir, fileName), file.buffer);
+        return `/uploads/${filePath}`;
+      }
+
+      const { error } = await supabase.storage
+        .from(this.BUCKET_NAME)
+        .upload(filePath, file.buffer, {
+          contentType: file.mimetype,
+          upsert: false
+        });
+
+      if (error) {
+        console.error('[StorageService] Error subiendo archivo:', error);
+        throw new Error('No se pudo subir la imagen a la nube');
+      }
+
+      // Obtener URL pública
+      const { data: publicUrlData } = supabase.storage
+        .from(this.BUCKET_NAME)
+        .getPublicUrl(filePath);
+
+      return publicUrlData.publicUrl;
+    } finally {
+      // Liberar el buffer en RAM inmediatamente después de subir el archivo
+      (file as any).buffer = null;
     }
+  }
 
-    const { data, error } = await supabase.storage
-      .from(this.BUCKET_NAME)
-      .upload(filePath, file.buffer, {
-        contentType: file.mimetype,
-        upsert: false
-      });
-
-    if (error) {
-      console.error('[StorageService] Error subiendo archivo:', error);
-      throw new Error('No se pudo subir la imagen a la nube');
+  /**
+   * Sube múltiples archivos en lotes controlados (máx. 3 en paralelo) para evitar picos de memoria RAM
+   */
+  static async uploadFilesBatch(files: Express.Multer.File[], folder: string = 'general', batchSize = 3): Promise<string[]> {
+    if (!files || files.length === 0) return [];
+    const urls: string[] = [];
+    for (let i = 0; i < files.length; i += batchSize) {
+      const chunk = files.slice(i, i + batchSize);
+      const chunkUrls = await Promise.all(chunk.map(file => this.uploadFile(file, folder)));
+      urls.push(...chunkUrls);
     }
-
-    // Obtener URL pública
-    const { data: publicUrlData } = supabase.storage
-      .from(this.BUCKET_NAME)
-      .getPublicUrl(filePath);
-
-    return publicUrlData.publicUrl;
+    return urls;
   }
 
   /**

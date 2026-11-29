@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, signal, ViewChild } from '@angular/core';
+import { Component, inject, OnDestroy, OnInit, signal, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -15,7 +15,7 @@ import { environment } from '../../../../environments/environment';
   templateUrl: './admin-property-form.html',
   styleUrl: './admin-property-form.css'
 })
-export class AdminPropertyForm implements OnInit {
+export class AdminPropertyForm implements OnInit, OnDestroy {
   @ViewChild(PropertyMap) propertyMap?: PropertyMap;
 
   private fb = inject(FormBuilder);
@@ -31,6 +31,7 @@ export class AdminPropertyForm implements OnInit {
   
   isSaving = signal(false);
   isLoadingData = signal(false);
+  isCompressingImages = signal(false);
   showValidationSummary = signal(false);
   missingFields = signal<string[]>([]);
   
@@ -252,39 +253,141 @@ export class AdminPropertyForm implements OnInit {
     });
   }
 
-  onFileSelected(event: any) {
-    if (event.target.files && event.target.files.length > 0) {
-      let files = Array.from(event.target.files as FileList);
+  ngOnDestroy(): void {
+    this.revokeAllPreviews();
+  }
 
-      if (files.length > this.MAX_IMAGES) {
-        this.toastService.warning(`Solo puedes seleccionar hasta ${this.MAX_IMAGES} fotos como máximo. Se tomaron las primeras ${this.MAX_IMAGES}.`);
-        files = files.slice(0, this.MAX_IMAGES);
+  private revokeAllPreviews(): void {
+    this.imagePreviews().forEach(url => {
+      if (url.startsWith('blob:')) {
+        URL.revokeObjectURL(url);
+      }
+    });
+  }
+
+  /**
+   * Optimiza y redimensiona imágenes en el navegador a formato WebP (máx. 1920px, calidad 82%)
+   * para ahorrar ~90% de memoria RAM, ancho de banda y almacenamiento en Supabase.
+   */
+  private compressImageToWebP(file: File): Promise<File> {
+    return new Promise((resolve) => {
+      if (!file.type.startsWith('image/') || file.type === 'image/gif') {
+        resolve(file);
+        return;
       }
 
-      this.selectedFiles = files;
+      const objectUrl = URL.createObjectURL(file);
+      const img = new Image();
 
-      const previews: string[] = new Array(this.selectedFiles.length);
-      let loaded = 0;
+      img.onload = () => {
+        URL.revokeObjectURL(objectUrl);
 
-      this.selectedFiles.forEach((file, index) => {
-        const reader = new FileReader();
-        reader.onload = (e: any) => {
-          previews[index] = e.target.result;
-          loaded++;
-          if (loaded === this.selectedFiles.length) {
-            this.imagePreviews.set(previews);
+        const MAX_DIMENSION = 1920;
+        let { width, height } = img;
+
+        if (width > MAX_DIMENSION || height > MAX_DIMENSION) {
+          if (width > height) {
+            height = Math.round((height * MAX_DIMENSION) / width);
+            width = MAX_DIMENSION;
+          } else {
+            width = Math.round((width * MAX_DIMENSION) / height);
+            height = MAX_DIMENSION;
           }
-        };
-        reader.readAsDataURL(file);
-      });
+        }
+
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+
+        if (!ctx) {
+          resolve(file);
+          return;
+        }
+
+        ctx.drawImage(img, 0, 0, width, height);
+        canvas.toBlob(
+          (blob) => {
+            // Liberar memoria gráfica del canvas inmediatamente
+            canvas.width = 0;
+            canvas.height = 0;
+
+            if (!blob || blob.size >= file.size) {
+              resolve(file);
+              return;
+            }
+
+            const baseName = file.name.replace(/\.[^/.]+$/, '');
+            const optimizedFile = new File([blob], `${baseName}.webp`, {
+              type: 'image/webp',
+              lastModified: Date.now()
+            });
+            resolve(optimizedFile);
+          },
+          'image/webp',
+          0.82
+        );
+      };
+
+      img.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        resolve(file);
+      };
+
+      img.src = objectUrl;
+    });
+  }
+
+  async onFileSelected(event: any) {
+    if (event.target.files && event.target.files.length > 0) {
+      let incomingFiles = Array.from(event.target.files as FileList);
+      const currentTotal = this.existingImages().length + this.selectedFiles.length;
+      const availableSlots = this.MAX_IMAGES - currentTotal;
+
+      if (availableSlots <= 0) {
+        this.toastService.warning(`Ya alcanzaste el límite máximo de ${this.MAX_IMAGES} fotografías.`);
+        event.target.value = '';
+        return;
+      }
+
+      if (incomingFiles.length > availableSlots) {
+        this.toastService.warning(`Solo puedes agregar ${availableSlots} foto(s) más (máximo ${this.MAX_IMAGES} en total).`);
+        incomingFiles = incomingFiles.slice(0, availableSlots);
+      }
+
+      this.isCompressingImages.set(true);
+      try {
+        const optimizedFiles = await Promise.all(incomingFiles.map(f => this.compressImageToWebP(f)));
+        const newBlobUrls = optimizedFiles.map(f => URL.createObjectURL(f));
+
+        this.selectedFiles = [...this.selectedFiles, ...optimizedFiles];
+        this.imagePreviews.set([...this.imagePreviews(), ...newBlobUrls]);
+      } finally {
+        this.isCompressingImages.set(false);
+        event.target.value = '';
+      }
     }
   }
 
   removeSelectedFile(index: number) {
-    this.selectedFiles.splice(index, 1);
     const currentPreviews = [...this.imagePreviews()];
+    const removedUrl = currentPreviews[index];
+    if (removedUrl && removedUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(removedUrl);
+    }
+    this.selectedFiles.splice(index, 1);
     currentPreviews.splice(index, 1);
     this.imagePreviews.set(currentPreviews);
+  }
+
+  removeExistingImage(index: number) {
+    const currentExisting = [...this.existingImages()];
+    currentExisting.splice(index, 1);
+    this.existingImages.set(currentExisting);
+  }
+
+  getTotalImagesCount(): number {
+    return this.existingImages().length + this.selectedFiles.length;
   }
 
   isFieldInvalid(fieldName: string): boolean {
@@ -311,7 +414,7 @@ export class AdminPropertyForm implements OnInit {
     if (f.get('bathrooms')?.invalid) missing.push('Número de baños');
     if (f.get('area')?.invalid) missing.push('Área total / lote (m²)');
     
-    if (!this.isEditMode() && this.selectedFiles.length === 0) {
+    if (this.getTotalImagesCount() === 0) {
       missing.push('Al menos una fotografía de la propiedad');
     }
 
@@ -368,6 +471,10 @@ export class AdminPropertyForm implements OnInit {
     });
 
     formData.append('amenities', JSON.stringify(this.selectedAmenities()));
+
+    if (this.isEditMode()) {
+      formData.append('keptImageUrls', JSON.stringify(this.existingImages().map(img => img.url)));
+    }
 
     if (this.selectedFiles.length > 0) {
       this.selectedFiles.forEach(file => {

@@ -46,7 +46,12 @@ export const updateSettings = async (req: Request, res: Response) => {
     };
 
     if (file) {
-      // Subir a Supabase Storage
+      // Eliminar logo anterior de Supabase Storage si existía
+      const currentSettings = await prisma.settings.findUnique({ where: { id: 'singleton' } });
+      if (currentSettings?.logoUrl) {
+        await StorageService.deleteFile(currentSettings.logoUrl);
+      }
+      // Subir nuevo logo a Supabase Storage
       const logoUrl = await StorageService.uploadFile(file, 'company');
       data.logoUrl = logoUrl;
     }

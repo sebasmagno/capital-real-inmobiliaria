@@ -101,6 +101,9 @@ export class PropertyDetail implements OnDestroy {
 
   ngOnDestroy(): void {
     this.seoService.removeJsonLd('property-detail-jsonld');
+    if (typeof document !== 'undefined') {
+      document.body.style.overflow = 'auto';
+    }
   }
 
   private updateSEO(p: Property) {

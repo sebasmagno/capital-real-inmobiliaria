@@ -440,24 +440,20 @@
 
         <div>
           <div class="flex items-center justify-between mb-2">
-            <label class="block text-sm font-bold text-slate-700">Imágenes de la propiedad <span class="text-rose-500">{{ !isEditMode() ? '*' : '' }}</span></label>
+            <label class="block text-sm font-bold text-slate-700">Imágenes de la propiedad <span class="text-rose-500">*</span></label>
             <div class="flex items-center gap-2">
-              @if (selectedFiles.length > 0) {
+              @if (getTotalImagesCount() > 0) {
                 <span class="text-[11px] font-bold px-2 py-0.5 rounded-md border"
-                      [ngClass]="selectedFiles.length === MAX_IMAGES ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-primary-50 text-primary-700 border-primary-200'">
-                  {{ selectedFiles.length }} / {{ MAX_IMAGES }} fotos
+                      [ngClass]="getTotalImagesCount() === MAX_IMAGES ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-primary-50 text-primary-700 border-primary-200'">
+                  {{ getTotalImagesCount() }} / {{ MAX_IMAGES }} fotos
                 </span>
               }
-              @if (!isEditMode()) {
-                <span class="text-[10px] font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200 uppercase tracking-wider">Mín. 1 - Máx. 15</span>
-              } @else {
-                <span class="text-[10px] font-bold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-md uppercase tracking-wider">Máx. 15 fotos</span>
-              }
+              <span class="text-[10px] font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200 uppercase tracking-wider">Mín. 1 - Máx. 15</span>
             </div>
           </div>
           
           <div class="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-dashed rounded-2xl transition-all"
-               [ngClass]="(!isEditMode() && showValidationSummary() && selectedFiles.length === 0) 
+               [ngClass]="(showValidationSummary() && getTotalImagesCount() === 0) 
                  ? 'border-rose-400 bg-rose-50/30 ring-2 ring-rose-100' 
                  : 'border-slate-300 bg-slate-50 hover:bg-slate-100'">
             <div class="space-y-1 text-center">
@@ -466,54 +462,62 @@
               </svg>
               <div class="flex text-sm text-slate-600 justify-center">
                 <label for="file-upload" class="relative cursor-pointer bg-white rounded-md font-bold text-primary-600 hover:text-primary-500 focus-within:outline-none focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-primary-500 px-2 py-0.5 shadow-sm border border-slate-200">
-                  <span>Seleccionar fotos</span>
+                  <span>{{ getTotalImagesCount() > 0 ? 'Agregar más fotos' : 'Seleccionar fotos' }}</span>
                   <input id="file-upload" name="file-upload" type="file" class="sr-only" multiple accept="image/*" (change)="onFileSelected($event)">
                 </label>
                 <p class="pl-2 self-center">o arrastra aquí</p>
               </div>
-              <p class="text-xs text-slate-500 font-medium">PNG, JPG, WEBP — Puedes seleccionar hasta 15 fotos como máximo</p>
+              <p class="text-xs text-slate-500 font-medium">Se optimizan automáticamente a WebP de alta definición — Máximo 15 fotos en total</p>
+              @if (isCompressingImages()) {
+                <p class="text-xs font-bold text-primary-600 animate-pulse pt-1">Optimizando imágenes en memoria...</p>
+              }
             </div>
           </div>
 
-          @if (!isEditMode() && showValidationSummary() && selectedFiles.length === 0) {
+          @if (showValidationSummary() && getTotalImagesCount() === 0) {
             <p class="text-rose-600 text-xs mt-2 flex items-center gap-1.5 font-bold">
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="w-4 h-4 text-rose-500 shrink-0"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-5a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0110 5zm0 10a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd" /></svg>
-              Debes seleccionar al menos una fotografía para publicar el inmueble.
+              La propiedad debe tener al menos una fotografía.
             </p>
           }
 
-          <!-- Previsualización de Imágenes Nuevas -->
-          @if(imagePreviews().length > 0) {
+          <!-- Imágenes Existentes (En modo edición, permite borrar fotos individuales sin perder las demás) -->
+          @if (isEditMode() && existingImages().length > 0) {
             <div class="mt-6">
-              <p class="text-sm font-bold text-slate-700 mb-3">Imágenes Seleccionadas (Nuevas)</p>
+              <div class="flex items-center justify-between mb-3">
+                <p class="text-sm font-bold text-slate-700">Imágenes Actuales Guardadas ({{ existingImages().length }})</p>
+                <span class="text-xs text-slate-500">Haz clic en la ✕ para quitar solo las fotos que desees eliminar</span>
+              </div>
               <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-                @for(preview of imagePreviews(); track $index) {
+                @for(img of existingImages(); track img.url; let idx = $index) {
                   <div class="relative group rounded-lg overflow-hidden border border-slate-200 aspect-square">
-                    <img [src]="preview" class="w-full h-full object-cover" />
-                    <button type="button" (click)="removeSelectedFile($index)" class="absolute top-2 right-2 bg-red-500 hover:bg-red-600 text-white p-1.5 rounded-full shadow-sm opacity-0 group-hover:opacity-100 transition-opacity" title="Eliminar imagen">
+                    <img [src]="img.url.startsWith('http') ? img.url : apiUrl.replace('/api', '') + img.url" class="w-full h-full object-cover" />
+                    <span class="absolute bottom-2 left-2 bg-slate-900/75 text-white text-[10px] font-bold px-2 py-0.5 rounded">Guardada</span>
+                    <button type="button" (click)="removeExistingImage(idx)" class="absolute top-2 right-2 bg-red-500 hover:bg-red-600 text-white p-1.5 rounded-full shadow-md opacity-90 hover:opacity-100 transition-opacity" title="Eliminar esta imagen de la propiedad">
                       <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
                     </button>
                   </div>
                 }
               </div>
-              <p class="text-xs text-amber-600 mt-2 font-medium bg-amber-50 p-2 rounded inline-block">Nota: Subir nuevas imágenes reemplazará todas las anteriores.</p>
             </div>
-          } 
-          <!-- Imágenes Existentes (Solo en Edit si no hay nuevas) -->
-          @else if (isEditMode() && existingImages().length > 0) {
+          }
+
+          <!-- Previsualización de Imágenes Nuevas -->
+          @if (imagePreviews().length > 0) {
             <div class="mt-6">
-              <p class="text-sm font-bold text-slate-700 mb-3">Imágenes Actuales</p>
+              <p class="text-sm font-bold text-slate-700 mb-3">Imágenes Nuevas por Subir ({{ imagePreviews().length }})</p>
               <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-                @for(img of existingImages(); track $index) {
-                  <div class="relative rounded-lg overflow-hidden border border-slate-200 aspect-square">
-                    <img [src]="img.url.startsWith('http') ? img.url : apiUrl.replace('/api', '') + img.url" class="w-full h-full object-cover" />
+                @for(preview of imagePreviews(); track $index) {
+                  <div class="relative group rounded-lg overflow-hidden border-2 border-primary-300 aspect-square">
+                    <img [src]="preview" class="w-full h-full object-cover" />
+                    <span class="absolute bottom-2 left-2 bg-primary-600 text-white text-[10px] font-bold px-2 py-0.5 rounded">Nueva (WebP)</span>
+                    <button type="button" (click)="removeSelectedFile($index)" class="absolute top-2 right-2 bg-red-500 hover:bg-red-600 text-white p-1.5 rounded-full shadow-md opacity-90 hover:opacity-100 transition-opacity" title="Quitar imagen nueva">
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+                    </button>
                   </div>
                 }
               </div>
-              <p class="text-xs text-slate-500 mt-2 font-medium">Sube nuevas fotos arriba si deseas reemplazar estas imágenes.</p>
             </div>
-          } @else if (isEditMode()) {
-            <p class="text-sm text-slate-500 mt-2 font-medium">Deja esto en blanco si no deseas cambiar las imágenes actuales.</p>
           }
         </div>
 

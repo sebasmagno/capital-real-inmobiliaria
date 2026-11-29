@@ -171,6 +171,11 @@ export const deleteUser = async (req: Request, res: Response) => {
       return res.status(400).json({ success: false, error: 'No puedes eliminarte a ti mismo' });
     }
 
+    const existingUser = await prisma.user.findUnique({ where: { id } });
+    if (existingUser?.imageUrl) {
+      await StorageService.deleteFile(existingUser.imageUrl);
+    }
+
     await prisma.user.delete({ where: { id } });
     res.json({ success: true, message: 'Usuario eliminado correctamente' });
   } catch (error) {

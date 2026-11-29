@@ -1,4 +1,5 @@
 import { Component, inject, signal, computed, OnInit, effect } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink, ActivatedRoute, Router } from '@angular/router';
@@ -65,7 +66,7 @@ export class Properties implements OnInit {
   }
 
   constructor() {
-    this.route.queryParams.subscribe(params => {
+    this.route.queryParams.pipe(takeUntilDestroyed()).subscribe(params => {
       if (params['location']) {
         this.locationFilter.set(params['location']);
       }
@@ -77,7 +78,8 @@ export class Properties implements OnInit {
     // Debounce location search
     this.locationSubject.pipe(
       debounceTime(400),
-      distinctUntilChanged()
+      distinctUntilChanged(),
+      takeUntilDestroyed()
     ).subscribe(value => {
       this.locationFilter.set(value);
     });
