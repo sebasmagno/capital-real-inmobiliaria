@@ -34,9 +34,17 @@ export interface Property {
   createdAt: string;
 }
 
+export interface PaginationMeta {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
 export interface ApiResponse<T> {
   success: boolean;
   data: T;
+  pagination?: PaginationMeta;
   error?: string;
 }
 
@@ -48,7 +56,9 @@ export class PropertyService {
   private apiUrl = `${environment.apiUrl}/properties`;
 
   getFeaturedProperties(): Observable<ApiResponse<Property[]>> {
-    return this.http.get<ApiResponse<Property[]>>(`${this.apiUrl}`);
+    return this.http.get<ApiResponse<Property[]>>(this.apiUrl, {
+      params: { featured: 'true', limit: '3' }
+    });
   }
 
   getProperties(filters?: any): Observable<ApiResponse<Property[]>> {
@@ -63,6 +73,8 @@ export class PropertyService {
       if (filters.minBathrooms && filters.minBathrooms !== 'Todos') params.minBathrooms = filters.minBathrooms;
       if (filters.minGarages && filters.minGarages !== 'Todos') params.minGarages = filters.minGarages;
       if (filters.stratum && filters.stratum !== 'Todos') params.stratum = filters.stratum;
+      if (filters.page) params.page = String(filters.page);
+      if (filters.limit) params.limit = String(filters.limit);
     }
 
     return this.http.get<ApiResponse<Property[]>>(this.apiUrl, { params });

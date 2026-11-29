@@ -27,7 +27,6 @@ export class Home implements OnInit {
     this.updateSEO();
     this.propertyService.getFeaturedProperties().subscribe(res => {
       if (res.success) {
-        // Filtramos localmente para destacar solo las 'featured' y máximo 3
         const featured = res.data.filter(p => p.featured).slice(0, 3);
         this.featuredProperties.set(featured);
       }

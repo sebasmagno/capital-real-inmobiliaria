@@ -56,9 +56,17 @@ export class Properties implements OnInit {
   
   private locationSubject = new Subject<string>();
 
-  // Data state
+  // Data & Pagination state
   properties = signal<Property[]>([]);
   isLoading = signal(false);
+  currentPage = signal(1);
+  readonly pageSize = 12;
+  totalProperties = signal(0);
+  totalPages = signal(1);
+  pageNumbers = computed(() => {
+    const total = this.totalPages();
+    return Array.from({ length: total }, (_, i) => i + 1);
+  });
   apiUrl = environment.apiUrl;
 
   navigateToProperty(propertyId: string) {
@@ -81,11 +89,12 @@ export class Properties implements OnInit {
       distinctUntilChanged(),
       takeUntilDestroyed()
     ).subscribe(value => {
+      this.currentPage.set(1);
       this.locationFilter.set(value);
     });
 
     effect(() => {
-      // Re-fetch when filters change
+      // Re-fetch when filters or currentPage change
       this.fetchProperties({
         location: this.locationFilter(),
         type: this.typeFilter(),
@@ -93,13 +102,23 @@ export class Properties implements OnInit {
         maxPrice: this.priceFilter(),
         minBedrooms: this.bedroomsFilter(),
         minGarages: this.garagesFilter(),
-        stratum: this.stratumFilter()
+        stratum: this.stratumFilter(),
+        page: this.currentPage(),
+        limit: this.pageSize
       });
     });
   }
 
   onLocationChange(value: string) {
     this.locationSubject.next(value);
+  }
+
+  goToPage(page: number) {
+    if (page < 1 || page > this.totalPages() || page === this.currentPage()) return;
+    this.currentPage.set(page);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   }
 
   ngOnInit() {
@@ -119,12 +138,24 @@ export class Properties implements OnInit {
     minBedrooms: string;
     minGarages: string;
     stratum: string;
+    page: number;
+    limit: number;
   }) {
     this.isLoading.set(true);
     this.propertyService.getProperties(filters).subscribe({
       next: (res) => {
         if (res.success) {
           this.properties.set(res.data);
+          if (res.pagination) {
+            this.totalProperties.set(res.pagination.total);
+            this.totalPages.set(res.pagination.totalPages);
+            if (this.currentPage() > res.pagination.totalPages) {
+              this.currentPage.set(1);
+            }
+          } else {
+            this.totalProperties.set(res.data.length);
+            this.totalPages.set(1);
+          }
           this.updateSEO(filters.location, filters.type);
         }
         this.isLoading.set(false);
@@ -154,6 +185,7 @@ export class Properties implements OnInit {
   }
 
   resetFilters() {
+    this.currentPage.set(1);
     this.locationFilter.set('');
     this.typeFilter.set('Todos');
     this.statusFilter.set('Todos');

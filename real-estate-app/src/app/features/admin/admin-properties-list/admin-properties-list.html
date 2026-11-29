@@ -98,6 +98,41 @@
           </tbody>
         </table>
       </div>
+
+      <!-- Pie de tabla con paginación -->
+      @if (totalPages() > 1) {
+        <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <p class="text-xs font-medium text-slate-500">
+            Página <span class="font-bold text-slate-900">{{ currentPage() }}</span> de <span class="font-bold text-slate-900">{{ totalPages() }}</span>
+            ({{ totalProperties() }} propiedades en total)
+          </p>
+          <div class="flex items-center gap-1.5">
+            <button
+              type="button"
+              (click)="goToPage(currentPage() - 1)"
+              [disabled]="currentPage() === 1"
+              class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+              Anterior
+            </button>
+            @for (page of pageNumbers(); track page) {
+              <button
+                type="button"
+                (click)="goToPage(page)"
+                [ngClass]="currentPage() === page ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'"
+                class="w-8 h-8 rounded-lg border text-xs font-bold transition-colors">
+                {{ page }}
+              </button>
+            }
+            <button
+              type="button"
+              (click)="goToPage(currentPage() + 1)"
+              [disabled]="currentPage() === totalPages()"
+              class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+              Siguiente
+            </button>
+          </div>
+        </div>
+      }
     </div>
   }
 </div>

@@ -1,4 +1,4 @@
-import { Component, inject, signal, OnInit } from '@angular/core';
+import { Component, inject, signal, computed, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { PropertyService, Property } from '../../../core/services/property';
@@ -19,23 +19,33 @@ export class AdminPropertiesList implements OnInit {
   
   properties = signal<Property[]>([]);
   isLoading = signal(true);
+  currentPage = signal(1);
+  readonly pageSize = 10;
+  totalProperties = signal(0);
+  totalPages = signal(1);
+  pageNumbers = computed(() => Array.from({ length: this.totalPages() }, (_, i) => i + 1));
   apiUrl = environment.apiUrl;
 
   ngOnInit() {
     this.loadProperties();
   }
 
-  loadProperties() {
+  loadProperties(page: number = this.currentPage()) {
     this.isLoading.set(true);
-    // Para la vista administrativa pedimos todas las propiedades sin filtro por ahora
-    this.propertyService.getProperties().subscribe({
+    this.currentPage.set(page);
+    this.propertyService.getProperties({ page, limit: this.pageSize }).subscribe({
       next: (res) => {
-        setTimeout(() => {
-          if (res.success) {
-            this.properties.set(res.data);
+        if (res.success) {
+          this.properties.set(res.data);
+          if (res.pagination) {
+            this.totalProperties.set(res.pagination.total);
+            this.totalPages.set(res.pagination.totalPages);
+          } else {
+            this.totalProperties.set(res.data.length);
+            this.totalPages.set(1);
           }
-          this.isLoading.set(false);
-        }, 800);
+        }
+        this.isLoading.set(false);
       },
       error: (err) => {
         console.error('Error cargando propiedades', err);
@@ -44,13 +54,21 @@ export class AdminPropertiesList implements OnInit {
     });
   }
 
+  goToPage(page: number) {
+    if (page < 1 || page > this.totalPages() || page === this.currentPage()) return;
+    this.loadProperties(page);
+  }
+
   deleteProperty(id: string) {
     if (confirm('¿Estás seguro de que deseas eliminar esta propiedad? Esta acción no se puede deshacer.')) {
       this.propertyService.deleteProperty(id).subscribe({
         next: (res) => {
           if (res.success) {
             this.toastService.success('Propiedad eliminada correctamente');
-            this.properties.update(props => props.filter(p => p.id !== id));
+            const nextPage = this.properties().length === 1 && this.currentPage() > 1
+              ? this.currentPage() - 1
+              : this.currentPage();
+            this.loadProperties(nextPage);
           }
         },
         error: (err) => {

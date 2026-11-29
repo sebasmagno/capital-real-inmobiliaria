@@ -33,11 +33,15 @@ const parseAmenities = (val: any): string[] => {
   return [];
 };
 
-// Endpoint Público: Búsqueda veloz y avanzada de propiedades
+// Endpoint Público: Búsqueda veloz y avanzada de propiedades (con soporte de paginación opcional)
 export const getProperties = async (req: Request, res: Response) => {
-  const { location, type, status, maxPrice, minBedrooms, minBathrooms, minGarages, stratum } = req.query;
+  const { location, type, status, maxPrice, minBedrooms, minBathrooms, minGarages, stratum, featured, page, limit } = req.query;
 
   const filters: any = {};
+
+  if (featured === 'true') {
+    filters.featured = true;
+  }
 
   if (location) {
     filters.OR = [
@@ -95,7 +99,10 @@ export const getProperties = async (req: Request, res: Response) => {
     filters.stratum = parseInt(String(stratum), 10);
   }
 
-  const properties = await prisma.property.findMany({
+  const parsedPage = page ? Math.max(1, parseInt(String(page), 10) || 1) : null;
+  const parsedLimit = limit ? Math.max(1, Math.min(100, parseInt(String(limit), 10) || 12)) : null;
+
+  const queryOptions: any = {
     where: filters,
     include: {
       images: true,
@@ -108,9 +115,33 @@ export const getProperties = async (req: Request, res: Response) => {
       }
     },
     orderBy: { createdAt: 'desc' }
-  });
+  };
 
-  res.json({ success: true, data: properties });
+  if (parsedLimit !== null) {
+    queryOptions.take = parsedLimit;
+    if (parsedPage !== null) {
+      queryOptions.skip = (parsedPage - 1) * parsedLimit;
+    }
+  }
+
+  const [properties, total] = await Promise.all([
+    prisma.property.findMany(queryOptions),
+    prisma.property.count({ where: filters })
+  ]);
+
+  const effectiveLimit = parsedLimit || total || 1;
+  const effectivePage = parsedPage || 1;
+
+  res.json({
+    success: true,
+    data: properties,
+    pagination: {
+      total,
+      page: effectivePage,
+      limit: effectiveLimit,
+      totalPages: Math.max(1, Math.ceil(total / effectiveLimit))
+    }
+  });
 };
 
 // Endpoint Público: Detalle de propiedad por ID
