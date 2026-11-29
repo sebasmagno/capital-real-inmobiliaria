@@ -49,9 +49,21 @@
                   </div>
                 </td>
                 <td class="px-6 py-4">{{ property.location }}</td>
-                <td class="px-6 py-4 font-medium text-slate-900">{{ property.price | currency:'COP':'symbol':'1.0-0' }}</td>
+                <td class="px-6 py-4 font-medium text-slate-900">
+                  @if (property.status === 'Venta y Alquiler') {
+                    <div class="space-y-0.5">
+                      <div class="text-xs font-bold text-emerald-700">Venta: {{ property.price | currency:'COP':'symbol':'1.0-0' }}</div>
+                      <div class="text-xs font-bold text-amber-700">Alquiler: {{ (property.rentPrice || property.price) | currency:'COP':'symbol':'1.0-0' }}/mes</div>
+                    </div>
+                  } @else if (property.status === 'Alquiler') {
+                    <span>{{ (property.rentPrice || property.price) | currency:'COP':'symbol':'1.0-0' }} <span class="text-xs text-slate-400">/mes</span></span>
+                  } @else {
+                    <span>{{ property.price | currency:'COP':'symbol':'1.0-0' }}</span>
+                  }
+                </td>
                 <td class="px-6 py-4">
-                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium"
+                        [ngClass]="property.status === 'Venta y Alquiler' ? 'bg-indigo-100 text-indigo-800' : (property.status === 'Alquiler' ? 'bg-amber-100 text-amber-800' : 'bg-green-100 text-green-800')">
                     {{ property.status }}
                   </span>
                 </td>

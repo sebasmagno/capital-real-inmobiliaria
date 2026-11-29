@@ -61,8 +61,9 @@ export class AdminPropertyForm implements OnInit {
   ];
 
   propertyStatuses = [
-    { id: 'Venta', label: 'Venta', icon: '<path d="M12 2L2 19H22L12 2ZM12 6L19.53 17H4.47L12 6ZM11 10V14H13V10H11ZM11 15V17H13V15H11Z" />' },
-    { id: 'Alquiler', label: 'Alquiler', icon: '<path d="M19 13V11H17V13H19ZM19 17V15H17V17H19ZM19 9V7H17V9H19ZM15 13V11H5V13H15ZM15 17V15H5V17H15ZM15 9V7H5V9H15Z" />' }
+    { id: 'Venta', label: 'A la Venta', icon: '<path d="M12 2L2 19H22L12 2ZM12 6L19.53 17H4.47L12 6ZM11 10V14H13V10H11ZM11 15V17H13V15H11Z" />' },
+    { id: 'Alquiler', label: 'En Alquiler', icon: '<path d="M19 13V11H17V13H19ZM19 17V15H17V17H19ZM19 9V7H17V9H19ZM15 13V11H5V13H15ZM15 17V15H5V17H15ZM15 9V7H5V9H15Z" />' },
+    { id: 'Venta y Alquiler', label: 'Ambos (Venta y Alquiler)', icon: '<path d="M12 2L2 7L12 12L22 7L12 2ZM2 17L12 22L22 17V15L12 20L2 15V17ZM2 12L12 17L22 12V10L12 15L2 10V12Z" />' }
   ];
 
   propertyConditions = [
@@ -123,6 +124,26 @@ export class AdminPropertyForm implements OnInit {
 
   selectStatus(statusId: string) {
     this.propertyForm.get('status')?.setValue(statusId);
+    this.updatePriceValidators(statusId);
+  }
+
+  updatePriceValidators(statusId: string) {
+    const priceCtrl = this.propertyForm.get('price');
+    const rentPriceCtrl = this.propertyForm.get('rentPrice');
+
+    if (statusId === 'Venta') {
+      priceCtrl?.setValidators([Validators.required, Validators.min(1)]);
+      rentPriceCtrl?.clearValidators();
+    } else if (statusId === 'Alquiler') {
+      priceCtrl?.clearValidators();
+      rentPriceCtrl?.setValidators([Validators.required, Validators.min(1)]);
+    } else if (statusId === 'Venta y Alquiler') {
+      priceCtrl?.setValidators([Validators.required, Validators.min(1)]);
+      rentPriceCtrl?.setValidators([Validators.required, Validators.min(1)]);
+    }
+
+    priceCtrl?.updateValueAndValidity();
+    rentPriceCtrl?.updateValueAndValidity();
   }
 
   getSafeIcon(icon: string): SafeHtml {
@@ -151,6 +172,7 @@ export class AdminPropertyForm implements OnInit {
       title: ['', [Validators.required, Validators.minLength(5)]],
       description: [''],
       price: ['', [Validators.required, Validators.min(1)]],
+      rentPrice: [null],
       adminFee: [null],
       location: ['', Validators.required],
       latitude: [null],
@@ -188,17 +210,20 @@ export class AdminPropertyForm implements OnInit {
     this.propertyService.getPropertyById(id).subscribe({
       next: (res) => {
         if (res.success && res.data) {
+          const loadedStatus = res.data.status || 'Venta';
+          const isOnlyRent = loadedStatus === 'Alquiler';
           this.propertyForm.patchValue({
             code: res.data.code ?? '',
             title: res.data.title,
             description: res.data.description,
-            price: res.data.price,
+            price: isOnlyRent ? null : res.data.price,
+            rentPrice: isOnlyRent ? (res.data.rentPrice ?? res.data.price) : (res.data.rentPrice ?? null),
             adminFee: res.data.adminFee ?? null,
             location: res.data.location,
             latitude: res.data.latitude ?? null,
             longitude: res.data.longitude ?? null,
             type: res.data.type,
-            status: res.data.status,
+            status: loadedStatus,
             propertyCondition: res.data.propertyCondition ?? 'Excelente',
             bedrooms: res.data.bedrooms,
             bathrooms: res.data.bathrooms,
@@ -212,6 +237,7 @@ export class AdminPropertyForm implements OnInit {
             virtualTourUrl: res.data.virtualTourUrl ?? '',
             featured: res.data.featured
           });
+          this.updatePriceValidators(loadedStatus);
           this.selectedAmenities.set(Array.isArray(res.data.amenities) ? res.data.amenities : []);
           if (res.data.images) {
             this.existingImages.set(res.data.images);
@@ -269,12 +295,18 @@ export class AdminPropertyForm implements OnInit {
   getMissingRequiredFields(): string[] {
     const missing: string[] = [];
     const f = this.propertyForm;
+    const currentStatus = f.get('status')?.value;
 
     if (f.get('title')?.invalid) missing.push('Título de la propiedad (mínimo 5 letras)');
-    if (f.get('price')?.invalid) missing.push('Precio principal de la propiedad');
+    if (f.get('status')?.invalid) missing.push('Modalidad (Venta / Alquiler / Ambos)');
+    if ((currentStatus === 'Venta' || currentStatus === 'Venta y Alquiler') && f.get('price')?.invalid) {
+      missing.push('Precio de Venta ($ COP)');
+    }
+    if ((currentStatus === 'Alquiler' || currentStatus === 'Venta y Alquiler') && f.get('rentPrice')?.invalid) {
+      missing.push('Valor de Alquiler mensual ($ COP / mes)');
+    }
     if (f.get('location')?.invalid) missing.push('Ubicación / Barrio / Ciudad');
     if (f.get('type')?.invalid) missing.push('Tipo de inmueble');
-    if (f.get('status')?.invalid) missing.push('Modalidad (Venta / Alquiler)');
     if (f.get('bedrooms')?.invalid) missing.push('Número de habitaciones');
     if (f.get('bathrooms')?.invalid) missing.push('Número de baños');
     if (f.get('area')?.invalid) missing.push('Área total / lote (m²)');
@@ -287,6 +319,7 @@ export class AdminPropertyForm implements OnInit {
   }
 
   onSubmit() {
+    this.updatePriceValidators(this.propertyForm.get('status')?.value || 'Venta');
     const missing = this.getMissingRequiredFields();
 
     if (missing.length > 0) {
@@ -316,7 +349,14 @@ export class AdminPropertyForm implements OnInit {
     this.isSaving.set(true);
 
     const formData = new FormData();
-    const formValues = this.propertyForm.value;
+    const formValues = { ...this.propertyForm.value };
+
+    // Si es solo Alquiler, guardamos el canon en price (precio principal) y en rentPrice para compatibilidad total
+    if (formValues.status === 'Alquiler') {
+      formValues.price = formValues.rentPrice;
+    } else if (formValues.status === 'Venta') {
+      formValues.rentPrice = null;
+    }
 
     Object.keys(formValues).forEach(key => {
       const val = formValues[key];

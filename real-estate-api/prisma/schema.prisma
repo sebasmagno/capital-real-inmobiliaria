@@ -30,12 +30,13 @@ model Property {
   title             String
   description       String?
   price             Float
+  rentPrice         Float?
   adminFee          Float?
   location          String
   latitude          Float?
   longitude         Float?
   type              String
-  status            String   // "Venta", "Alquiler"
+  status            String   // "Venta", "Alquiler", "Venta y Alquiler"
   propertyCondition String?  @default("Excelente") // "Sobre planos", "Para estrenar", "Excelente", "Remodelado", "Para remodelar"
   bedrooms          Int
   bathrooms         Int

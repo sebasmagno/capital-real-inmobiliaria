@@ -9,6 +9,7 @@ export interface Property {
   title: string;
   description?: string;
   price: number;
+  rentPrice?: number | null;
   adminFee?: number | null;
   location: string;
   latitude?: number | null;

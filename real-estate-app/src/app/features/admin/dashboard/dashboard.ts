@@ -52,8 +52,10 @@ export class Dashboard implements OnInit {
   }
 
   getStatusCount(status: string): number {
-    const item = this.stats()?.propertiesByStatus.find(s => s.status === status);
-    return item ? item._count._all : 0;
+    const list = this.stats()?.propertiesByStatus || [];
+    return list
+      .filter(s => s.status === status || s.status === 'Venta y Alquiler')
+      .reduce((acc, item) => acc + item._count._all, 0);
   }
 
   getMaxCount(): number {

@@ -52,13 +52,30 @@ export const getProperties = async (req: Request, res: Response) => {
   }
 
   if (status && status !== 'Todos') {
-    filters.status = String(status);
+    const statusStr = String(status);
+    if (statusStr === 'Venta' || statusStr === 'Alquiler') {
+      filters.status = { in: [statusStr, 'Venta y Alquiler'] };
+    } else {
+      filters.status = statusStr;
+    }
   }
 
   if (maxPrice && maxPrice !== 'Sin Límite') {
     const parsedPrice = parseInt(String(maxPrice).replace(/[^0-9]/g, ''), 10);
     if (!isNaN(parsedPrice)) {
-      filters.price = { lte: parsedPrice };
+      if (status === 'Alquiler') {
+        filters.AND = [
+          ...(filters.AND || []),
+          {
+            OR: [
+              { status: 'Alquiler', price: { lte: parsedPrice } },
+              { status: 'Venta y Alquiler', rentPrice: { lte: parsedPrice } }
+            ]
+          }
+        ];
+      } else {
+        filters.price = { lte: parsedPrice };
+      }
     }
   }
 
@@ -132,6 +149,7 @@ export const createProperty = async (req: Request, res: Response) => {
       title,
       description,
       price,
+      rentPrice,
       adminFee,
       location,
       latitude,
@@ -167,12 +185,17 @@ export const createProperty = async (req: Request, res: Response) => {
         ? String(code).trim().toUpperCase()
         : `CR-${Math.floor(1000 + Math.random() * 9000)}`;
 
+    const parsedSalePrice = parseOptionalFloat(price);
+    const parsedRentPrice = status === 'Venta' ? null : parseOptionalFloat(rentPrice);
+    const effectiveMainPrice = parsedSalePrice !== null ? parsedSalePrice : (parsedRentPrice ?? 0);
+
     const property = await prisma.property.create({
       data: {
         code: generatedCode,
         title,
         description,
-        price: parseFloat(price),
+        price: effectiveMainPrice,
+        rentPrice: parsedRentPrice,
         adminFee: parseOptionalFloat(adminFee),
         location,
         latitude: parseOptionalFloat(latitude),
@@ -256,6 +279,7 @@ export const updateProperty = async (req: Request, res: Response) => {
       title,
       description,
       price,
+      rentPrice,
       adminFee,
       location,
       latitude,
@@ -278,10 +302,13 @@ export const updateProperty = async (req: Request, res: Response) => {
     } = req.body;
     const files = req.files as Express.Multer.File[];
     
+    const parsedSalePrice = parseOptionalFloat(price);
+    const parsedRentPrice = status === 'Venta' ? null : parseOptionalFloat(rentPrice);
+
     const updateData: any = {
       title,
       description,
-      price: price ? parseFloat(price) : undefined,
+      price: parsedSalePrice !== null ? parsedSalePrice : (parsedRentPrice !== null ? parsedRentPrice : undefined),
       location,
       type,
       status,
@@ -291,6 +318,10 @@ export const updateProperty = async (req: Request, res: Response) => {
       area: area ? parseFloat(area) : undefined,
       featured: featured !== undefined ? featured === 'true' || featured === true : undefined,
     };
+
+    if (rentPrice !== undefined || status === 'Venta') {
+      updateData.rentPrice = status === 'Venta' ? null : parsedRentPrice;
+    }
 
     if (code !== undefined) {
       updateData.code = code && String(code).trim() ? String(code).trim().toUpperCase() : existingProperty.code;
