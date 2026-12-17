@@ -9,6 +9,7 @@ export interface SeoConfig {
   image?: string;
   url?: string;
   type?: 'website' | 'article' | 'product';
+  robots?: string;
 }
 
 @Injectable({
@@ -20,37 +21,51 @@ export class SeoService {
   private dom = inject(DOCUMENT);
 
   private readonly SITE_NAME = 'CAPITAL REAL INMOBILIARIA';
+  private readonly SHORT_BRAND = 'Capital Real';
   private readonly BASE_URL = 'https://www.capitalrealinmobiliaria.com';
-  private readonly DEFAULT_IMAGE = 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9';
+  private readonly DEFAULT_IMAGE = 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=1200&q=80';
+
+  private sanitizeText(text: string): string {
+    return text.replace(/\s+/g, ' ').trim();
+  }
+
+  private truncateDescription(text: string, maxLength = 158): string {
+    const clean = this.sanitizeText(text);
+    if (clean.length <= maxLength) return clean;
+    return `${clean.slice(0, maxLength - 1).trimEnd()}…`;
+  }
 
   setPageSEO(config: SeoConfig): void {
-    const fullTitle = config.title.includes(this.SITE_NAME)
-      ? config.title
-      : `${config.title} | ${this.SITE_NAME}`;
+    const cleanTitle = this.sanitizeText(config.title);
+    const hasBrand = cleanTitle.toLowerCase().includes('capital real');
+    const fullTitle = hasBrand ? cleanTitle : `${cleanTitle} | ${this.SHORT_BRAND}`;
+    const cleanDescription = this.truncateDescription(config.description);
 
     const canonicalUrl = config.url
       ? config.url.startsWith('http')
         ? config.url
         : `${this.BASE_URL}${config.url.startsWith('/') ? config.url : '/' + config.url}`
-      : this.BASE_URL;
+      : `${this.BASE_URL}/`;
 
     const ogImage = config.image || this.DEFAULT_IMAGE;
 
-    // 1. Título y Descripción estándar
+    // 1. Título, Descripción y Robots
     this.titleService.setTitle(fullTitle);
-    this.metaService.updateTag({ name: 'description', content: config.description });
+    this.metaService.updateTag({ name: 'description', content: cleanDescription });
+    this.metaService.updateTag({ name: 'robots', content: config.robots || 'index, follow' });
     
     if (config.keywords) {
-      this.metaService.updateTag({ name: 'keywords', content: config.keywords });
+      this.metaService.updateTag({ name: 'keywords', content: this.sanitizeText(config.keywords) });
     }
 
     // 2. Canonical URL
     this.updateCanonicalUrl(canonicalUrl);
 
     // 3. Open Graph (Facebook, WhatsApp, LinkedIn)
+    this.metaService.updateTag({ property: 'og:locale', content: 'es_CO' });
     this.metaService.updateTag({ property: 'og:site_name', content: this.SITE_NAME });
     this.metaService.updateTag({ property: 'og:title', content: fullTitle });
-    this.metaService.updateTag({ property: 'og:description', content: config.description });
+    this.metaService.updateTag({ property: 'og:description', content: cleanDescription });
     this.metaService.updateTag({ property: 'og:url', content: canonicalUrl });
     this.metaService.updateTag({ property: 'og:image', content: ogImage });
     this.metaService.updateTag({ property: 'og:type', content: config.type || 'website' });
@@ -58,8 +73,13 @@ export class SeoService {
     // 4. Twitter Cards
     this.metaService.updateTag({ name: 'twitter:card', content: 'summary_large_image' });
     this.metaService.updateTag({ name: 'twitter:title', content: fullTitle });
-    this.metaService.updateTag({ name: 'twitter:description', content: config.description });
+    this.metaService.updateTag({ name: 'twitter:description', content: cleanDescription });
     this.metaService.updateTag({ name: 'twitter:image', content: ogImage });
+  }
+
+  setNoIndex(title = 'Panel Administrativo | Capital Real'): void {
+    this.titleService.setTitle(title);
+    this.metaService.updateTag({ name: 'robots', content: 'noindex, nofollow' });
   }
 
   updateCanonicalUrl(url: string): void {

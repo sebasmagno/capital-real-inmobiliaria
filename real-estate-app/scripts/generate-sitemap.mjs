@@ -7,6 +7,27 @@ const SITEMAP_PATH = resolve(__dirname, '../public/sitemap.xml');
 const BASE_URL = 'https://www.capitalrealinmobiliaria.com';
 const API_URL = 'https://capital-real-inmobiliaria.onrender.com/api/properties';
 
+function slugifyText(input) {
+  return String(input || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .replace(/-{2,}/g, '-');
+}
+
+function buildPropertySlug(p) {
+  const titlePart = slugifyText(p.title);
+  const locPart = slugifyText(p.location);
+  let base = titlePart;
+  if (locPart && !titlePart.includes(locPart)) {
+    base = base ? `${base}-${locPart}` : locPart;
+  }
+  const trimmedBase = base.slice(0, 64).replace(/-+$/g, '');
+  return trimmedBase ? `${trimmedBase}--${p.id}` : String(p.id);
+}
+
 async function generateSitemap() {
   console.log('[Sitemap] Fetching properties for sitemap generation...');
   const today = new Date().toISOString().split('T')[0];
@@ -32,8 +53,9 @@ async function generateSitemap() {
 
   const propertyRoutes = properties.map(p => {
     const lastmod = p.updatedAt ? p.updatedAt.split('T')[0] : today;
+    const slug = buildPropertySlug(p);
     return {
-      loc: `${BASE_URL}/propiedades/${p.id}`,
+      loc: `${BASE_URL}/propiedades/${slug}`,
       lastmod,
       changefreq: 'weekly',
       priority: '0.8'

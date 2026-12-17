@@ -1,5 +1,5 @@
-import { Component, inject, signal, input, effect, OnDestroy } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, inject, signal, input, effect, OnDestroy, PLATFORM_ID } from '@angular/core';
+import { CommonModule, isPlatformBrowser, Location } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { ReactiveFormsModule, FormBuilder, Validators, FormGroup } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
@@ -8,6 +8,7 @@ import { LeadService } from '../../../core/services/lead';
 import { ToastService } from '../../../core/services/toast.service';
 import { ConfigService } from '../../../core/services/config';
 import { SeoService } from '../../../core/services/seo.service';
+import { buildPropertySlug, extractPropertyId, inferColombiaRegion } from '../../../core/utils/property-slug';
 import { environment } from '../../../../environments/environment';
 import { PropertyMap } from '../../../shared/components/property-map/property-map';
 
@@ -26,6 +27,8 @@ export class PropertyDetail implements OnDestroy {
   public configService = inject(ConfigService);
   private seoService = inject(SeoService);
   private sanitizer = inject(DomSanitizer);
+  private platformId = inject(PLATFORM_ID);
+  private location = inject(Location);
   
   // Recibimos el ID directamente del Router mediante un input de señal
   id = input.required<string>();
@@ -87,12 +90,21 @@ export class PropertyDetail implements OnDestroy {
     }
   }
 
-  private loadProperty(id: string) {
-    this.propertyService.getPropertyById(id).subscribe({
+  private loadProperty(rawIdOrSlug: string) {
+    const cleanId = extractPropertyId(rawIdOrSlug);
+    if (!cleanId) return;
+
+    this.propertyService.getPropertyById(cleanId).subscribe({
       next: (res) => {
-        if (res.success) {
+        if (res.success && res.data) {
           this.property.set(res.data);
           this.updateSEO(res.data);
+
+          // Si el usuario llegó por una URL antigua con solo UUID, actualizamos la barra al slug amigable sin recargar
+          const canonicalSlug = buildPropertySlug(res.data);
+          if (isPlatformBrowser(this.platformId) && rawIdOrSlug !== canonicalSlug) {
+            this.location.replaceState(`/propiedades/${canonicalSlug}`);
+          }
         }
       },
       error: (err) => console.error('Error cargando propiedad', err)
@@ -101,31 +113,66 @@ export class PropertyDetail implements OnDestroy {
 
   ngOnDestroy(): void {
     this.seoService.removeJsonLd('property-detail-jsonld');
+    this.seoService.removeJsonLd('property-breadcrumb-jsonld');
     if (typeof document !== 'undefined') {
       document.body.style.overflow = 'auto';
     }
   }
 
+  private normalizeDisplayText(raw: string): string {
+    const cleaned = raw.replace(/\s+/g, ' ').trim();
+    if (!cleaned) return '';
+    // Si todo el texto viene en MAYÚSCULAS sostenidas, lo convertimos a formato oración legible para mejor CTR en Google
+    const isAllUpper = cleaned === cleaned.toUpperCase() && /[A-ZÁÉÍÓÚÑ]/.test(cleaned);
+    if (!isAllUpper) return cleaned;
+    return cleaned.charAt(0).toUpperCase() + cleaned.slice(1).toLowerCase();
+  }
+
   private updateSEO(p: Property) {
-    const formattedPrice = new Intl.NumberFormat('es-CO', {
+    const formatter = new Intl.NumberFormat('es-CO', {
       style: 'currency',
       currency: 'COP',
       maximumFractionDigits: 0
-    }).format(p.price);
+    });
 
-    const refCode = p.code ? ` (Ref: ${p.code})` : '';
-    const title = `${p.title} en ${p.status} en ${p.location}${refCode}`;
-    const description = `${p.type} en ${p.status} en ${p.location}. ${p.bedrooms} habitaciones, ${p.bathrooms} baños, ${p.area} m² área. Precio: ${formattedPrice}. ¡Agenda tu visita con CAPITAL REAL!`;
-    const keywords = `${p.type} en ${p.status} pereira, inmuebles en ${p.location}, casas apartamentos pereira, capital real inmobiliaria`;
-    const url = `/propiedades/${p.id}`;
+    const cleanTitle = this.normalizeDisplayText(p.title);
+    const cleanLocation = p.location.replace(/\s+/g, ' ').trim();
+    const lowerTitle = cleanTitle.toLowerCase();
+    const lowerStatus = p.status.toLowerCase();
+    const lowerLoc = cleanLocation.toLowerCase();
 
-    let imageUrl = 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9';
+    const parts: string[] = [cleanTitle];
+    if (!lowerTitle.includes(lowerStatus) && !lowerTitle.includes('arriendo') && !lowerTitle.includes('venta')) {
+      parts.push(`en ${p.status}`);
+    }
+    if (cleanLocation && !lowerTitle.includes(lowerLoc.split(',')[0].trim())) {
+      parts.push(`en ${cleanLocation}`);
+    }
+
+    let seoTitle = parts.join(' ');
+    if (seoTitle.length > 56) {
+      seoTitle = `${seoTitle.slice(0, 55).trimEnd()}…`;
+    }
+
+    const priceSummary = p.status === 'Venta y Alquiler' && p.rentPrice
+      ? `Venta ${formatter.format(p.price)} / Arriendo ${formatter.format(p.rentPrice)}/mes`
+      : p.status === 'Alquiler'
+        ? `${formatter.format(p.rentPrice || p.price)}/mes`
+        : formatter.format(p.price);
+
+    const description = `${p.type} en ${p.status} en ${cleanLocation}. ${p.bedrooms} hab, ${p.bathrooms} baños, ${p.area} m². ${priceSummary}. Agenda visita con Capital Real.`;
+    const keywords = `${p.type} en ${p.status} ${cleanLocation}, inmuebles en ${cleanLocation}, bienes raices colombia, capital real inmobiliaria`;
+    const canonicalSlug = buildPropertySlug(p);
+    const url = `/propiedades/${canonicalSlug}`;
+    const fullUrl = `https://www.capitalrealinmobiliaria.com${url}`;
+
+    let imageUrl = 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=1200&q=80';
     if (p.images && p.images.length > 0) {
       imageUrl = p.images[0].url.startsWith('http') ? p.images[0].url : this.apiUrl.replace('/api', '') + p.images[0].url;
     }
 
     this.seoService.setPageSEO({
-      title,
+      title: seoTitle,
       description,
       keywords,
       url,
@@ -133,16 +180,47 @@ export class PropertyDetail implements OnDestroy {
       type: 'product'
     });
 
-    // Inyectar Schema.org JSON-LD para Google Rich Results
+    // Inyectar Schema.org JSON-LD para Google Rich Results (con soporte multi-oferta y región dinámica)
     const allImages = p.images?.map(img => img.url.startsWith('http') ? img.url : this.apiUrl.replace('/api', '') + img.url) || [imageUrl];
     const schemaType = p.type === 'Apartamento' ? 'Apartment' : (p.type === 'Casa' ? 'SingleFamilyResidence' : 'RealEstateListing');
+    const addressRegion = inferColombiaRegion(cleanLocation);
+
+    const offers: any = p.status === 'Venta y Alquiler' && p.rentPrice
+      ? [
+          {
+            '@type': 'Offer',
+            'name': 'Precio de Venta',
+            'price': p.price,
+            'priceCurrency': 'COP',
+            'availability': 'https://schema.org/InStock',
+            'validFrom': p.createdAt,
+            'url': fullUrl
+          },
+          {
+            '@type': 'Offer',
+            'name': 'Canon de Arrendamiento Mensual',
+            'price': p.rentPrice,
+            'priceCurrency': 'COP',
+            'availability': 'https://schema.org/InStock',
+            'validFrom': p.createdAt,
+            'url': fullUrl
+          }
+        ]
+      : {
+          '@type': 'Offer',
+          'price': p.status === 'Alquiler' ? (p.rentPrice || p.price) : p.price,
+          'priceCurrency': 'COP',
+          'availability': 'https://schema.org/InStock',
+          'validFrom': p.createdAt,
+          'url': fullUrl
+        };
 
     this.seoService.setJsonLd({
       '@context': 'https://schema.org',
       '@type': schemaType,
-      'name': p.title,
+      'name': cleanTitle,
       'description': p.description || description,
-      'url': `https://www.capitalrealinmobiliaria.com/propiedades/${p.id}`,
+      'url': fullUrl,
       'image': allImages,
       'numberOfBedrooms': p.bedrooms,
       'numberOfBathroomsTotal': p.bathrooms,
@@ -153,8 +231,8 @@ export class PropertyDetail implements OnDestroy {
       },
       'address': {
         '@type': 'PostalAddress',
-        'addressLocality': p.location,
-        'addressRegion': 'Risaralda',
+        'addressLocality': cleanLocation,
+        'addressRegion': addressRegion,
         'addressCountry': 'CO'
       },
       ...(p.latitude && p.longitude ? {
@@ -164,14 +242,19 @@ export class PropertyDetail implements OnDestroy {
           'longitude': p.longitude
         }
       } : {}),
-      'offers': {
-        '@type': 'Offer',
-        'price': p.price,
-        'priceCurrency': 'COP',
-        'availability': 'https://schema.org/InStock',
-        'validFrom': p.createdAt
-      }
+      'offers': offers
     }, 'property-detail-jsonld');
+
+    // BreadcrumbList JSON-LD para migas de pan en resultados de Google
+    this.seoService.setJsonLd({
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      'itemListElement': [
+        { '@type': 'ListItem', 'position': 1, 'name': 'Inicio', 'item': 'https://www.capitalrealinmobiliaria.com/' },
+        { '@type': 'ListItem', 'position': 2, 'name': 'Propiedades', 'item': 'https://www.capitalrealinmobiliaria.com/propiedades' },
+        { '@type': 'ListItem', 'position': 3, 'name': cleanTitle, 'item': fullUrl }
+      ]
+    }, 'property-breadcrumb-jsonld');
   }
 
   sendInquiry() {

@@ -3,7 +3,7 @@
   <section class="relative min-h-[600px] py-16 md:py-24 flex items-center justify-center overflow-hidden">
     <!-- Background Image with Overlay -->
     <div class="absolute inset-0 z-0">
-      <img src="https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?ixlib=rb-4.0.3&auto=format&fit=crop&w=2075&q=80" alt="" class="w-full h-full object-cover" />
+      <img src="https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?ixlib=rb-4.0.3&auto=format&fit=crop&w=1600&q=80&fm=webp" alt="" width="1600" height="900" fetchpriority="high" class="w-full h-full object-cover" />
       <div class="absolute inset-0 bg-slate-900/65 mix-blend-multiply"></div>
       <div class="absolute inset-0 bg-gradient-to-t from-slate-900/85 via-slate-900/40 to-transparent"></div>
     </div>
@@ -114,7 +114,7 @@
       } @else {
         @for (property of featuredProperties(); track property.id) {
           <div class="bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 group border border-slate-100 flex flex-col h-full">
-            <a [routerLink]="['/propiedades', property.id]" class="relative h-60 sm:h-64 overflow-hidden shrink-0 block focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600">
+            <a [routerLink]="['/propiedades', getPropertySlug(property)]" class="relative h-60 sm:h-64 overflow-hidden shrink-0 block focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600">
               <div class="absolute top-4 left-4 z-10 bg-white/95 backdrop-blur px-3 py-1 rounded-full text-xs font-bold text-slate-900 shadow-sm uppercase tracking-wide">
                 {{ property.status }}
               </div>
@@ -125,9 +125,9 @@
                 </div>
               }
               @if (property.images[0]?.url; as url) {
-                <img [src]="url.startsWith('http') ? url : apiUrl.replace('/api', '') + url" [alt]="property.title" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
+                <img [src]="url.startsWith('http') ? url : apiUrl.replace('/api', '') + url" [alt]="property.title" width="600" height="400" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
               } @else {
-                <img [src]="'/uploads/placeholder.jpg'" [alt]="property.title" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
+                <img [src]="'/uploads/placeholder.jpg'" [alt]="property.title" width="600" height="400" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
               }
             </a>
             <div class="p-5 sm:p-6 flex flex-col flex-grow">
@@ -200,7 +200,7 @@
               </div>
 
               <!-- 5. Enlace nativo Ver Detalle -->
-              <a [routerLink]="['/propiedades', property.id]" class="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-primary-600 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600">
+              <a [routerLink]="['/propiedades', getPropertySlug(property)]" class="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-primary-600 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600">
                 <span>Ver detalle<span class="sr-only"> de {{ property.title }}</span></span>
                 <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />

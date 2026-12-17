@@ -2,7 +2,7 @@
   <div class="animate-fade-in-up">
     <!-- Header Image -->
     <div class="w-full min-h-[440px] md:min-h-[500px] h-[50vh] md:h-[60vh] relative">
-      <img [src]="p.images && p.images.length > 0 ? (p.images[0].url.startsWith('http') ? p.images[0].url : apiUrl.replace('/api', '') + p.images[0].url) : '/uploads/placeholder.jpg'" [alt]="p.title" class="w-full h-full object-cover" />
+      <img [src]="p.images && p.images.length > 0 ? (p.images[0].url.startsWith('http') ? p.images[0].url : apiUrl.replace('/api', '') + p.images[0].url) : '/uploads/placeholder.jpg'" [alt]="p.title" width="1200" height="700" fetchpriority="high" class="w-full h-full object-cover" />
       <div class="absolute inset-0 bg-gradient-to-t from-slate-900/60 to-transparent"></div>
       
       <div class="absolute bottom-0 inset-x-0 w-full p-4 sm:p-8 md:p-12 max-w-7xl mx-auto">
@@ -304,7 +304,7 @@
               <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
                 @for (img of p.images; track $index) {
                   <div (click)="openLightbox($index)" class="aspect-square rounded-xl overflow-hidden group cursor-pointer border border-slate-100 shadow-sm relative">
-                    <img [src]="img.url.startsWith('http') ? img.url : apiUrl.replace('/api', '') + img.url" [alt]="p.title" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
+                    <img [src]="img.url.startsWith('http') ? img.url : apiUrl.replace('/api', '') + img.url" [alt]="p.title + ' - foto ' + ($index + 1)" width="400" height="400" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
                     <!-- Icono lupa hover -->
                     <div class="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
                       <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-8 h-8 text-white">
@@ -331,6 +331,8 @@
                   <div class="aspect-video w-full rounded-2xl overflow-hidden border border-slate-200 bg-slate-900 shadow-sm">
                     <iframe
                       [src]="safeVideo"
+                      [title]="'Video recorrido de ' + p.title"
+                      loading="lazy"
                       class="w-full h-full"
                       frameborder="0"
                       allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
@@ -351,6 +353,8 @@
                   <div class="aspect-video w-full rounded-2xl overflow-hidden border border-slate-200 bg-slate-900 shadow-sm">
                     <iframe
                       [src]="safeTour"
+                      [title]="'Recorrido virtual 360 de ' + p.title"
+                      loading="lazy"
                       class="w-full h-full"
                       frameborder="0"
                       allowfullscreen>

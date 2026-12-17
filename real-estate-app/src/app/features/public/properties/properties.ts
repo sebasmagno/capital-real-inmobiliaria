@@ -1,10 +1,11 @@
-import { Component, inject, signal, computed, OnInit, effect } from '@angular/core';
+import { Component, inject, signal, computed, OnInit, OnDestroy, effect } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink, ActivatedRoute, Router } from '@angular/router';
 import { PropertyService, Property } from '../../../core/services/property';
 import { SeoService } from '../../../core/services/seo.service';
+import { buildPropertySlug } from '../../../core/utils/property-slug';
 import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { SkeletonProperty } from '../../../shared/components/skeleton-property/skeleton-property';
@@ -16,7 +17,7 @@ import { PropertyMap } from '../../../shared/components/property-map/property-ma
   templateUrl: './properties.html',
   styleUrl: './properties.css'
 })
-export class Properties implements OnInit {
+export class Properties implements OnInit, OnDestroy {
   private propertyService = inject(PropertyService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
@@ -72,8 +73,13 @@ export class Properties implements OnInit {
   });
   apiUrl = environment.apiUrl;
 
-  navigateToProperty(propertyId: string) {
-    this.router.navigate(['/propiedades', propertyId]);
+  getPropertySlug(property: Property): string {
+    return buildPropertySlug(property);
+  }
+
+  navigateToProperty(property: Property | string) {
+    const slug = typeof property === 'string' ? property : buildPropertySlug(property);
+    this.router.navigate(['/propiedades', slug]);
   }
 
   constructor() {
@@ -124,11 +130,25 @@ export class Properties implements OnInit {
 
   ngOnInit() {
     this.seoService.setPageSEO({
-      title: 'Casas y Apartamentos en Venta y Arriendo en Pereira | CAPITAL REAL',
-      description: 'Explora nuestro catálogo de casas campestres, apartamentos, lotes y locales en Pereira, Dosquebradas y el Eje Cafetero. Filtra por precio, habitaciones y sector.',
+      title: 'Propiedades en Venta y Arriendo en Pereira | Capital Real',
+      description: 'Explora nuestro catálogo de casas, apartamentos, apartaestudios, fincas y locales en Pereira y el Eje Cafetero. Filtra por precio, modalidad y sector.',
       keywords: 'propiedades pereira, venta casas pereira, arriendo apartamentos pereira, fincas eje cafetero, inmobiliaria pereira',
       url: '/propiedades'
     });
+
+    this.seoService.setJsonLd({
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      'itemListElement': [
+        { '@type': 'ListItem', 'position': 1, 'name': 'Inicio', 'item': 'https://www.capitalrealinmobiliaria.com/' },
+        { '@type': 'ListItem', 'position': 2, 'name': 'Propiedades', 'item': 'https://www.capitalrealinmobiliaria.com/propiedades' }
+      ]
+    }, 'properties-breadcrumb-jsonld');
+  }
+
+  ngOnDestroy(): void {
+    this.seoService.removeJsonLd('properties-itemlist-jsonld');
+    this.seoService.removeJsonLd('properties-breadcrumb-jsonld');
   }
 
   fetchProperties(filters: {
@@ -157,7 +177,7 @@ export class Properties implements OnInit {
             this.totalProperties.set(res.data.length);
             this.totalPages.set(1);
           }
-          this.updateSEO(filters.location, filters.type);
+          this.updateSEO(filters.location, filters.type, res.data);
         }
         this.isLoading.set(false);
       },
@@ -168,13 +188,15 @@ export class Properties implements OnInit {
     });
   }
 
-  private updateSEO(location: string, type: string) {
-    let title = 'Casas y Apartamentos en Venta y Arriendo en Pereira | CAPITAL REAL';
-    let description = 'Explora nuestro catálogo completo de casas campestres, apartamentos y locales en Pereira y el Eje Cafetero.';
+  private updateSEO(location: string, type: string, items: Property[] = []) {
+    let title = 'Propiedades en Venta y Arriendo en Pereira | Capital Real';
+    let description = 'Explora nuestro catálogo completo de casas, apartamentos, fincas y locales en Pereira y el Eje Cafetero.';
 
     if (location || type !== 'Todos') {
-      title = `${type !== 'Todos' ? type : 'Propiedades'} ${location ? 'en ' + location : ''} | CAPITAL REAL`;
-      description = `Encuentra las mejores opciones de ${type.toLowerCase()} ${location ? 'en ' + location : ''}. Resultados actualizados y exclusivos en Pereira y Eje Cafetero.`;
+      const typeLabel = type !== 'Todos' ? type : 'Propiedades';
+      const locLabel = location ? ` en ${location.trim()}` : '';
+      title = `${typeLabel}${locLabel} | Capital Real`;
+      description = `Encuentra opciones de ${typeLabel.toLowerCase()}${locLabel} en venta y arriendo. Catálogo actualizado de Capital Real Inmobiliaria.`;
     }
 
     this.seoService.setPageSEO({
@@ -183,6 +205,21 @@ export class Properties implements OnInit {
       keywords: `${type !== 'Todos' ? type.toLowerCase() : 'propiedades'}, bienes raices pereira, comprar ${type.toLowerCase()} pereira`,
       url: '/propiedades'
     });
+
+    if (items.length > 0) {
+      this.seoService.setJsonLd({
+        '@context': 'https://schema.org',
+        '@type': 'ItemList',
+        'name': title,
+        'numberOfItems': this.totalProperties() || items.length,
+        'itemListElement': items.map((p, index) => ({
+          '@type': 'ListItem',
+          'position': index + 1,
+          'url': `https://www.capitalrealinmobiliaria.com/propiedades/${buildPropertySlug(p)}`,
+          'name': p.title.trim()
+        }))
+      }, 'properties-itemlist-jsonld');
+    }
   }
 
   resetFilters() {

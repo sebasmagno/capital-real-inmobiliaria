@@ -14,6 +14,7 @@ import {
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import type * as LType from 'leaflet';
 import { Property } from '../../../core/services/property';
+import { buildPropertySlug } from '../../../core/utils/property-slug';
 import { environment } from '../../../../environments/environment';
 
 @Component({
@@ -100,10 +101,22 @@ export class PropertyMap implements AfterViewInit, OnDestroy {
 
   async ngAfterViewInit(): Promise<void> {
     if (isPlatformBrowser(this.platformId)) {
+      this.ensureLeafletStyles();
       const leafletModule = await import('leaflet');
       this.L = leafletModule.default || leafletModule;
       this.initMap();
     }
+  }
+
+  private ensureLeafletStyles(): void {
+    const styleId = 'leaflet-stylesheet';
+    if (typeof document === 'undefined' || document.getElementById(styleId)) return;
+    const link = document.createElement('link');
+    link.id = styleId;
+    link.rel = 'stylesheet';
+    link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+    link.crossOrigin = '';
+    document.head.appendChild(link);
   }
 
   ngOnDestroy(): void {
@@ -338,7 +351,7 @@ export class PropertyMap implements AfterViewInit, OnDestroy {
           </div>
           <div style="display:flex;align-items:center;justify-content:space-between;border-top:1px solid #f1f5f9;padding-top:6px;">
             <strong style="font-size:13px;color:#0f172a;">${formattedPrice}</strong>
-            <a href="/propiedades/${prop.id}" style="font-size:11px;font-weight:700;color:#2563eb;text-decoration:none;">
+            <a href="/propiedades/${buildPropertySlug(prop)}" style="font-size:11px;font-weight:700;color:#2563eb;text-decoration:none;">
               Ver detalle →
             </a>
           </div>

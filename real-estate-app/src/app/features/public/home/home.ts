@@ -1,4 +1,4 @@
-import { Component, inject, signal, OnInit } from '@angular/core';
+import { Component, inject, signal, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -7,6 +7,7 @@ import { catchError } from 'rxjs/operators';
 import { PropertyService, Property } from '../../../core/services/property';
 import { ConfigService } from '../../../core/services/config';
 import { SeoService } from '../../../core/services/seo.service';
+import { buildPropertySlug } from '../../../core/utils/property-slug';
 import { SkeletonProperty } from '../../../shared/components/skeleton-property/skeleton-property';
 import { environment } from '../../../../environments/environment';
 
@@ -16,7 +17,7 @@ import { environment } from '../../../../environments/environment';
   templateUrl: './home.html',
   styleUrl: './home.css',
 })
-export class Home implements OnInit {
+export class Home implements OnInit, OnDestroy {
   private router = inject(Router);
   private propertyService = inject(PropertyService);
   private configService = inject(ConfigService);
@@ -43,6 +44,14 @@ export class Home implements OnInit {
   ngOnInit() {
     this.updateSEO();
     this.loadHomeProperties();
+  }
+
+  ngOnDestroy(): void {
+    this.seoService.removeJsonLd('realestate-agent-jsonld');
+  }
+
+  getPropertySlug(property: Property): string {
+    return buildPropertySlug(property);
   }
 
   private loadHomeProperties() {
@@ -82,11 +91,11 @@ export class Home implements OnInit {
     const companyName = settings.companyName || 'CAPITAL REAL INMOBILIARIA';
 
     this.seoService.setPageSEO({
-      title: `Inmobiliaria en Pereira | Venta y Arriendo de Casas y Apartamentos | ${companyName}`,
-      description: `Portal inmobiliario líder en Pereira, Risaralda y el Eje Cafetero. Especialistas en venta y arriendo de casas, apartamentos, lotes campestres y locales comerciales con respaldo y confianza.`,
+      title: `Inmobiliaria en Pereira | Casas y Apartamentos | Capital Real`,
+      description: `Compra, venta y arriendo de casas, apartamentos, fincas y locales en Pereira y el Eje Cafetero. Asesoría experta con Capital Real Inmobiliaria.`,
       keywords: `inmobiliaria pereira, casas en venta pereira, apartamentos en venta pereira, arriendos pereira, bienes raices eje cafetero, capital real inmobiliaria`,
       url: '/',
-      image: 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9'
+      image: 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=1200&q=80'
     });
 
     // Inyectar Schema.org RealEstateAgent estructurado

@@ -144,9 +144,11 @@ export const getProperties = async (req: Request, res: Response) => {
   });
 };
 
-// Endpoint Público: Detalle de propiedad por ID
+// Endpoint Público: Detalle de propiedad por ID o slug amigable (ej: casa-en-pereira--uuid)
 export const getPropertyById = async (req: Request, res: Response) => {
-  const id = String(req.params.id);
+  const rawParam = String(req.params.id);
+  const sepIndex = rawParam.lastIndexOf('--');
+  const id = sepIndex !== -1 ? rawParam.slice(sepIndex + 2) : rawParam;
 
   const property = await prisma.property.findUnique({
     where: { id },
@@ -170,6 +172,24 @@ export const getPropertyById = async (req: Request, res: Response) => {
 };
 
 import { StorageService } from '../services/storageService';
+
+// Dispara en segundo plano el Deploy Hook de Vercel (si está configurado en Render)
+// para regenerar sitemap.xml y prerenderizar SSR automáticamente al crear/editar/eliminar propiedades
+let rebuildTimer: ReturnType<typeof setTimeout> | null = null;
+const triggerFrontendRebuild = () => {
+  const hookUrl = process.env.VERCEL_DEPLOY_HOOK_URL;
+  if (!hookUrl) return;
+
+  if (rebuildTimer) {
+    clearTimeout(rebuildTimer);
+  }
+  rebuildTimer = setTimeout(() => {
+    rebuildTimer = null;
+    fetch(hookUrl, { method: 'POST' })
+      .then(() => console.log('[SEO] Vercel deploy hook triggered to refresh SSR & sitemap.xml'))
+      .catch((err) => console.warn('[SEO] Failed to trigger Vercel deploy hook:', err?.message || err));
+  }, 5000);
+};
 
 // Endpoint Privado: Crear propiedad (Requiere JWT)
 export const createProperty = async (req: Request, res: Response) => {
@@ -251,6 +271,7 @@ export const createProperty = async (req: Request, res: Response) => {
       include: { images: true }
     });
 
+    triggerFrontendRebuild();
     res.status(201).json({ success: true, data: property });
   } catch (error: any) {
     console.error('[createProperty] Error:', error);
@@ -287,6 +308,7 @@ export const deleteProperty = async (req: Request, res: Response) => {
   // 2. Eliminar la propiedad de la base de datos (las filas de Image se borran por onDelete: Cascade)
   await prisma.property.delete({ where: { id } });
 
+  triggerFrontendRebuild();
   res.json({ success: true, message: 'Propiedad e imágenes eliminadas correctamente' });
 };
 
@@ -441,6 +463,7 @@ export const updateProperty = async (req: Request, res: Response) => {
       include: { images: true }
     });
 
+    triggerFrontendRebuild();
     res.json({ success: true, data: property });
   } catch (error: any) {
     console.error('[updateProperty] Error:', error);

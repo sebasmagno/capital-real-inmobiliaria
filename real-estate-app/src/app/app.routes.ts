@@ -1,45 +1,73 @@
 import { Routes } from '@angular/router';
 import { Home } from './features/public/home/home';
-import { Properties } from './features/public/properties/properties';
-import { PropertyDetail } from './features/public/property-detail/property-detail';
-import { Agents } from './features/public/agents/agents';
-import { Contact } from './features/public/contact/contact';
-import { Login } from './features/admin/login/login';
-import { Layout } from './features/admin/layout/layout';
-import { AdminPropertiesList } from './features/admin/admin-properties-list/admin-properties-list';
-import { AdminPropertyForm } from './features/admin/admin-property-form/admin-property-form';
-import { Dashboard } from './features/admin/dashboard/dashboard';
-import { AdminAgentsList } from './features/admin/admin-agents-list/admin-agents-list';
-import { AdminAgentForm } from './features/admin/admin-agent-form/admin-agent-form';
-import { AdminSettings } from './features/admin/admin-settings/admin-settings';
-import { AdminLeads } from './features/admin/admin-leads/admin-leads';
 import { authGuard } from './core/guards/auth.guard';
 
 export const routes: Routes = [
   { path: '', component: Home, pathMatch: 'full' },
-  { path: 'propiedades', component: Properties },
-  { path: 'propiedades/:id', component: PropertyDetail },
-  { path: 'agentes', component: Agents },
-  { path: 'contacto', component: Contact },
+  {
+    path: 'propiedades',
+    loadComponent: () => import('./features/public/properties/properties').then(m => m.Properties)
+  },
+  {
+    path: 'propiedades/:id',
+    loadComponent: () => import('./features/public/property-detail/property-detail').then(m => m.PropertyDetail)
+  },
+  {
+    path: 'agentes',
+    loadComponent: () => import('./features/public/agents/agents').then(m => m.Agents)
+  },
+  {
+    path: 'contacto',
+    loadComponent: () => import('./features/public/contact/contact').then(m => m.Contact)
+  },
   
-  // Admin Routes
-  { path: 'login', component: Login },
+  // Admin Routes (Lazy loaded para no penalizar el bundle inicial ni Core Web Vitals de visitantes)
+  {
+    path: 'login',
+    loadComponent: () => import('./features/admin/login/login').then(m => m.Login)
+  },
   { 
     path: 'admin', 
-    component: Layout,
+    loadComponent: () => import('./features/admin/layout/layout').then(m => m.Layout),
     canActivate: [authGuard],
     children: [
-      // Al entrar a /admin redirige directamente al dashboard
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
-      { path: 'dashboard', component: Dashboard },
-      { path: 'leads', component: AdminLeads },
-      { path: 'properties', component: AdminPropertiesList },
-      { path: 'properties/new', component: AdminPropertyForm },
-      { path: 'properties/edit/:id', component: AdminPropertyForm },
-      { path: 'agents', component: AdminAgentsList },
-      { path: 'agents/new', component: AdminAgentForm },
-      { path: 'agents/edit/:id', component: AdminAgentForm },
-      { path: 'settings', component: AdminSettings }
+      {
+        path: 'dashboard',
+        loadComponent: () => import('./features/admin/dashboard/dashboard').then(m => m.Dashboard)
+      },
+      {
+        path: 'leads',
+        loadComponent: () => import('./features/admin/admin-leads/admin-leads').then(m => m.AdminLeads)
+      },
+      {
+        path: 'properties',
+        loadComponent: () => import('./features/admin/admin-properties-list/admin-properties-list').then(m => m.AdminPropertiesList)
+      },
+      {
+        path: 'properties/new',
+        loadComponent: () => import('./features/admin/admin-property-form/admin-property-form').then(m => m.AdminPropertyForm)
+      },
+      {
+        path: 'properties/edit/:id',
+        loadComponent: () => import('./features/admin/admin-property-form/admin-property-form').then(m => m.AdminPropertyForm)
+      },
+      {
+        path: 'agents',
+        loadComponent: () => import('./features/admin/admin-agents-list/admin-agents-list').then(m => m.AdminAgentsList)
+      },
+      {
+        path: 'agents/new',
+        loadComponent: () => import('./features/admin/admin-agent-form/admin-agent-form').then(m => m.AdminAgentForm)
+      },
+      {
+        path: 'agents/edit/:id',
+        loadComponent: () => import('./features/admin/admin-agent-form/admin-agent-form').then(m => m.AdminAgentForm)
+      },
+      {
+        path: 'settings',
+        loadComponent: () => import('./features/admin/admin-settings/admin-settings').then(m => m.AdminSettings)
+      }
     ]
   },
   

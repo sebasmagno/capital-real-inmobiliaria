@@ -1,7 +1,8 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../../core/services/auth';
+import { SeoService } from '../../../core/services/seo.service';
 
 @Component({
   selector: 'app-login',
@@ -9,13 +10,18 @@ import { AuthService } from '../../../core/services/auth';
   templateUrl: './login.html',
   styleUrl: './login.css',
 })
-export class Login {
+export class Login implements OnInit {
   private authService = inject(AuthService);
+  private seoService = inject(SeoService);
 
   email = signal('');
   password = signal('');
   errorMessage = signal('');
   isLoading = signal(false);
+
+  ngOnInit(): void {
+    this.seoService.setNoIndex('Iniciar Sesión | Capital Real');
+  }
 
   async onLogin() {
     if (!this.email() || !this.password()) {
