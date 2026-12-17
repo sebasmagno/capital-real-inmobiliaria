@@ -49,9 +49,12 @@ export class Properties implements OnInit {
     { id: 'Todos', label: 'Todos', path: 'M12 2L2 19H22L12 2ZM12 6L19.53 17H4.47L12 6Z' },
     { id: 'Casa', label: 'Casa', path: 'M12 3L4 9V21H20V9L12 3ZM12 7.7L17 11.5V19H7V11.5L12 7.7Z' },
     { id: 'Apartamento', label: 'Apartamento', path: 'M10 20V14H14V20H19V12H22L12 3L2 12H5V20H10Z' },
-    { id: 'Villa', label: 'Villa', path: 'M12 3L4 9V21H20V9L12 3ZM12 7.7C13.4 7.7 14.5 8.8 14.5 10.2C14.5 11.6 13.4 12.7 12 12.7C10.6 12.7 9.5 11.6 9.5 10.2C9.5 8.8 10.6 7.7 12 7.7ZM7 19V11.5L12 7.7L17 11.5V19H7Z' },
-    { id: 'Oficina', label: 'Oficina', path: 'M20 6H4V4H20V6ZM20 8H4V20H20V8ZM14 12H10V10H14V12Z' },
-    { id: 'Local', label: 'Local', path: 'M12 2L2 7V12H22V7L12 2ZM4 14V20H10V14H4ZM14 14V20H20V14H14Z' }
+    { id: 'Apartaestudio', label: 'Apartaestudio', path: 'M3 13V3H21V13M3 17V21H21V17M11 7H13M11 9H13M11 11H13' },
+    { id: 'Local', label: 'Local', path: 'M12 2L2 7V12H22V7L12 2ZM4 14V20H10V14H4ZM14 14V20H20V14H14Z' },
+    { id: 'Consultorio', label: 'Consultorio', path: 'M19 3H5C3.9 3 3 3.9 3 5V19C3 20.1 3.9 21 5 21H19C20.1 21 21 20.1 21 19V5C21 3.9 20.1 3 19 3ZM18 13H13V18H11V13H6V11H11V6H13V11H18V13Z' },
+    { id: 'Lote Rural', label: 'Lote Rural', path: 'M23 12L12 1L1 12H23ZM12 21.27L13 20H11L12 21.27Z' },
+    { id: 'Finca', label: 'Finca', path: 'M12 3L4 9V21H9V14H15V21H20V9L12 3Z' },
+    { id: 'Oficina', label: 'Oficina', path: 'M20 6H4V4H20V6ZM20 8H4V20H20V8ZM14 12H10V10H14V12Z' }
   ];
   
   private locationSubject = new Subject<string>();
@@ -75,12 +78,10 @@ export class Properties implements OnInit {
 
   constructor() {
     this.route.queryParams.pipe(takeUntilDestroyed()).subscribe(params => {
-      if (params['location']) {
-        this.locationFilter.set(params['location']);
-      }
-      if (params['status']) {
-        this.statusFilter.set(params['status']);
-      }
+      this.currentPage.set(1);
+      this.locationFilter.set(params['location'] ?? '');
+      this.statusFilter.set(params['status'] ?? 'Todos');
+      this.typeFilter.set(params['type'] ?? 'Todos');
     });
 
     // Debounce location search

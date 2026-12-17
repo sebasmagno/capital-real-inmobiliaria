@@ -55,9 +55,9 @@ export class PropertyService {
   private http = inject(HttpClient);
   private apiUrl = `${environment.apiUrl}/properties`;
 
-  getFeaturedProperties(): Observable<ApiResponse<Property[]>> {
+  getFeaturedProperties(limit = 6): Observable<ApiResponse<Property[]>> {
     return this.http.get<ApiResponse<Property[]>>(this.apiUrl, {
-      params: { featured: 'true', limit: '3' }
+      params: { featured: 'true', limit: String(limit) }
     });
   }
 
@@ -68,6 +68,7 @@ export class PropertyService {
       if (filters.location) params.location = filters.location;
       if (filters.type && filters.type !== 'Todos') params.type = filters.type;
       if (filters.status && filters.status !== 'Todos') params.status = filters.status;
+      if (filters.featured !== undefined && filters.featured !== '') params.featured = String(filters.featured);
       if (filters.maxPrice && filters.maxPrice !== 'Sin Límite') params.maxPrice = filters.maxPrice;
       if (filters.minBedrooms && filters.minBedrooms !== 'Todos') params.minBedrooms = filters.minBedrooms;
       if (filters.minBathrooms && filters.minBathrooms !== 'Todos') params.minBathrooms = filters.minBathrooms;

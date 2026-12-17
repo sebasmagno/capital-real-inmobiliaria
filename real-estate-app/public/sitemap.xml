@@ -2,27 +2,57 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://www.capitalrealinmobiliaria.com/</loc>
-    <lastmod>2026-11-29</lastmod>
+    <lastmod>2026-12-17</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
     <loc>https://www.capitalrealinmobiliaria.com/propiedades</loc>
-    <lastmod>2026-11-29</lastmod>
+    <lastmod>2026-12-17</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://www.capitalrealinmobiliaria.com/agentes</loc>
-    <lastmod>2026-11-29</lastmod>
+    <lastmod>2026-12-17</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://www.capitalrealinmobiliaria.com/contacto</loc>
-    <lastmod>2026-11-29</lastmod>
+    <lastmod>2026-12-17</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://www.capitalrealinmobiliaria.com/propiedades/2d7134b9-341f-4afa-85f5-b37198b69cf4</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://www.capitalrealinmobiliaria.com/propiedades/1d825054-e0b3-4b8f-9091-c8d453ebfeb1</loc>
+    <lastmod>2026-12-09</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://www.capitalrealinmobiliaria.com/propiedades/9a6124c0-154f-43de-87dc-55a034b758f3</loc>
+    <lastmod>2026-12-09</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://www.capitalrealinmobiliaria.com/propiedades/1650e412-3587-48f4-b8d5-5a41de815e58</loc>
+    <lastmod>2026-12-09</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://www.capitalrealinmobiliaria.com/propiedades/0ed459c9-0481-4495-bfac-5c015e48d16e</loc>
+    <lastmod>2026-12-09</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.capitalrealinmobiliaria.com/propiedades/bc2eda24-aed3-4b3d-b61b-86b8b00a576f</loc>
@@ -62,7 +92,7 @@
   </url>
   <url>
     <loc>https://www.capitalrealinmobiliaria.com/propiedades/1489b672-fa6a-47b8-9273-09b96665f180</loc>
-    <lastmod>2026-11-12</lastmod>
+    <lastmod>2026-12-09</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>

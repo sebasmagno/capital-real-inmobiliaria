@@ -2,14 +2,17 @@ import { Component, inject, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { PropertyService, Property } from '../../../core/services/property';
 import { ConfigService } from '../../../core/services/config';
 import { SeoService } from '../../../core/services/seo.service';
+import { SkeletonProperty } from '../../../shared/components/skeleton-property/skeleton-property';
 import { environment } from '../../../../environments/environment';
 
 @Component({
   selector: 'app-home',
-  imports: [CommonModule, RouterLink, FormsModule],
+  imports: [CommonModule, RouterLink, FormsModule, SkeletonProperty],
   templateUrl: './home.html',
   styleUrl: './home.css',
 })
@@ -21,15 +24,56 @@ export class Home implements OnInit {
   
   searchQuery = signal('');
   featuredProperties = signal<Property[]>([]);
+  totalProperties = signal(0);
+  hasFeaturedProperties = signal(false);
+  isLoading = signal(true);
   apiUrl = environment.apiUrl;
+
+  quickCategories = [
+    { label: 'Todas', type: null },
+    { label: 'Apartamentos', type: 'Apartamento' },
+    { label: 'Casas', type: 'Casa' },
+    { label: 'Apartaestudios', type: 'Apartaestudio' },
+    { label: 'Locales', type: 'Local' },
+    { label: 'Consultorios', type: 'Consultorio' },
+    { label: 'Lotes Rurales', type: 'Lote Rural' },
+    { label: 'Fincas', type: 'Finca' }
+  ];
 
   ngOnInit() {
     this.updateSEO();
-    this.propertyService.getFeaturedProperties().subscribe(res => {
-      if (res.success) {
-        const featured = res.data.filter(p => p.featured).slice(0, 3);
-        this.featuredProperties.set(featured);
+    this.loadHomeProperties();
+  }
+
+  private loadHomeProperties() {
+    this.isLoading.set(true);
+
+    forkJoin({
+      featured: this.propertyService.getFeaturedProperties(6).pipe(
+        catchError(() => of({ success: false, data: [] as Property[] }))
+      ),
+      latest: this.propertyService.getProperties({ page: 1, limit: 6 }).pipe(
+        catchError(() => of({ success: false, data: [] as Property[], pagination: undefined }))
+      )
+    }).subscribe(({ featured, latest }) => {
+      const featuredList = featured.success ? featured.data.filter(p => p.featured) : [];
+      const latestList = latest.success ? latest.data : [];
+
+      this.hasFeaturedProperties.set(featuredList.length > 0);
+
+      // Si no hay propiedades destacadas (o son menos de 6), completamos automáticamente
+      // con las más recientes del catálogo para que el inicio nunca quede vacío ni incompleto.
+      const combined: Property[] = [...featuredList];
+      for (const prop of latestList) {
+        if (combined.length >= 6) break;
+        if (!combined.some(existing => existing.id === prop.id)) {
+          combined.push(prop);
+        }
       }
+
+      this.featuredProperties.set(combined.slice(0, 6));
+      this.totalProperties.set(latest.pagination?.total ?? combined.length);
+      this.isLoading.set(false);
     });
   }
 
