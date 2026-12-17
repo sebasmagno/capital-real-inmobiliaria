@@ -1,6 +1,13 @@
 import { Routes } from '@angular/router';
 import { Home } from './features/public/home/home';
 import { authGuard } from './core/guards/auth.guard';
+import { SEO_LANDINGS } from './core/config/seo-landings';
+
+const seoLandingRoutes: Routes = SEO_LANDINGS.map(landing => ({
+  path: landing.slug,
+  loadComponent: () => import('./features/public/properties/properties').then(m => m.Properties),
+  data: { seoLandingSlug: landing.slug }
+}));
 
 export const routes: Routes = [
   { path: '', component: Home, pathMatch: 'full' },
@@ -12,6 +19,7 @@ export const routes: Routes = [
     path: 'propiedades/:id',
     loadComponent: () => import('./features/public/property-detail/property-detail').then(m => m.PropertyDetail)
   },
+  ...seoLandingRoutes,
   {
     path: 'agentes',
     loadComponent: () => import('./features/public/agents/agents').then(m => m.Agents)

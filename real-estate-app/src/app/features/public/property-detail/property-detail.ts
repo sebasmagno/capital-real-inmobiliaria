@@ -34,11 +34,16 @@ export class PropertyDetail implements OnDestroy {
   id = input.required<string>();
   
   property = signal<Property | null>(null);
+  relatedProperties = signal<Property[]>([]);
   selectedImageIndex = signal<number | null>(null);
   isSending = signal(false);
   inquirySent = signal(false);
   apiUrl = environment.apiUrl;
   minDate = new Date().toISOString().split('T')[0];
+
+  getPropertySlug(property: Property): string {
+    return buildPropertySlug(property);
+  }
 
   contactForm: FormGroup = this.fb.group({
     name: ['', [Validators.required, Validators.minLength(3)]],
@@ -105,9 +110,30 @@ export class PropertyDetail implements OnDestroy {
           if (isPlatformBrowser(this.platformId) && rawIdOrSlug !== canonicalSlug) {
             this.location.replaceState(`/propiedades/${canonicalSlug}`);
           }
+
+          // Cargar hasta 3 propiedades relacionadas para mejorar el enlazado interno SEO y la navegación
+          this.loadRelatedProperties(res.data);
         }
       },
       error: (err) => console.error('Error cargando propiedad', err)
+    });
+  }
+
+  private loadRelatedProperties(current: Property) {
+    this.propertyService.getProperties({ status: current.status === 'Venta y Alquiler' ? 'Todos' : current.status, page: 1, limit: 6 }).subscribe({
+      next: (res) => {
+        if (res.success && Array.isArray(res.data)) {
+          const filtered = res.data.filter(item => item.id !== current.id);
+          // Priorizar propiedades del mismo tipo o misma ciudad
+          filtered.sort((a, b) => {
+            const scoreA = (a.type === current.type ? 2 : 0) + (a.location.toLowerCase().includes(current.location.toLowerCase().split(' ')[0]) ? 1 : 0);
+            const scoreB = (b.type === current.type ? 2 : 0) + (b.location.toLowerCase().includes(current.location.toLowerCase().split(' ')[0]) ? 1 : 0);
+            return scoreB - scoreA;
+          });
+          this.relatedProperties.set(filtered.slice(0, 3));
+        }
+      },
+      error: () => {}
     });
   }
 

@@ -6,6 +6,7 @@ import { RouterLink, ActivatedRoute, Router } from '@angular/router';
 import { PropertyService, Property } from '../../../core/services/property';
 import { SeoService } from '../../../core/services/seo.service';
 import { buildPropertySlug } from '../../../core/utils/property-slug';
+import { getSeoLandingBySlug, SEO_LANDINGS, SeoLandingConfig } from '../../../core/config/seo-landings';
 import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { SkeletonProperty } from '../../../shared/components/skeleton-property/skeleton-property';
@@ -22,6 +23,10 @@ export class Properties implements OnInit, OnDestroy {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private seoService = inject(SeoService);
+
+  // SEO Landing Page config (si se entra por /apartamentos-en-venta-en-pereira, etc.)
+  activeLanding = signal<SeoLandingConfig | null>(null);
+  seoLandings = SEO_LANDINGS;
 
   // Filter & View state
   locationFilter = signal('');
@@ -83,11 +88,21 @@ export class Properties implements OnInit, OnDestroy {
   }
 
   constructor() {
+    const landingSlug = this.route.snapshot.data?.['seoLandingSlug'] as string | undefined;
+    const landing = getSeoLandingBySlug(landingSlug);
+    if (landing) {
+      this.activeLanding.set(landing);
+      this.locationFilter.set(landing.filters.location ?? '');
+      this.statusFilter.set(landing.filters.status ?? 'Todos');
+      this.typeFilter.set(landing.filters.type ?? 'Todos');
+    }
+
     this.route.queryParams.pipe(takeUntilDestroyed()).subscribe(params => {
       this.currentPage.set(1);
-      this.locationFilter.set(params['location'] ?? '');
-      this.statusFilter.set(params['status'] ?? 'Todos');
-      this.typeFilter.set(params['type'] ?? 'Todos');
+      const currentLanding = this.activeLanding();
+      this.locationFilter.set(params['location'] ?? currentLanding?.filters.location ?? '');
+      this.statusFilter.set(params['status'] ?? currentLanding?.filters.status ?? 'Todos');
+      this.typeFilter.set(params['type'] ?? currentLanding?.filters.type ?? 'Todos');
     });
 
     // Debounce location search
@@ -129,6 +144,27 @@ export class Properties implements OnInit, OnDestroy {
   }
 
   ngOnInit() {
+    const landing = this.activeLanding();
+    if (landing) {
+      this.seoService.setPageSEO({
+        title: landing.title,
+        description: landing.description,
+        keywords: landing.keywords,
+        url: `/${landing.slug}`
+      });
+
+      this.seoService.setJsonLd({
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        'itemListElement': [
+          { '@type': 'ListItem', 'position': 1, 'name': 'Inicio', 'item': 'https://www.capitalrealinmobiliaria.com/' },
+          { '@type': 'ListItem', 'position': 2, 'name': 'Propiedades', 'item': 'https://www.capitalrealinmobiliaria.com/propiedades' },
+          { '@type': 'ListItem', 'position': 3, 'name': landing.h1, 'item': `https://www.capitalrealinmobiliaria.com/${landing.slug}` }
+        ]
+      }, 'properties-breadcrumb-jsonld');
+      return;
+    }
+
     this.seoService.setPageSEO({
       title: 'Propiedades en Venta y Arriendo en Pereira | Capital Real',
       description: 'Explora nuestro catálogo de casas, apartamentos, apartaestudios, fincas y locales en Pereira y el Eje Cafetero. Filtra por precio, modalidad y sector.',
@@ -189,10 +225,13 @@ export class Properties implements OnInit, OnDestroy {
   }
 
   private updateSEO(location: string, type: string, items: Property[] = []) {
-    let title = 'Propiedades en Venta y Arriendo en Pereira | Capital Real';
-    let description = 'Explora nuestro catálogo completo de casas, apartamentos, fincas y locales en Pereira y el Eje Cafetero.';
+    const landing = this.activeLanding();
+    let title = landing?.title || 'Propiedades en Venta y Arriendo en Pereira | Capital Real';
+    let description = landing?.description || 'Explora nuestro catálogo completo de casas, apartamentos, fincas y locales en Pereira y el Eje Cafetero.';
+    let canonicalPath = landing ? `/${landing.slug}` : '/propiedades';
+    let keywords = landing?.keywords || `${type !== 'Todos' ? type.toLowerCase() : 'propiedades'}, bienes raices pereira, comprar ${type.toLowerCase()} pereira`;
 
-    if (location || type !== 'Todos') {
+    if (!landing && (location || type !== 'Todos')) {
       const typeLabel = type !== 'Todos' ? type : 'Propiedades';
       const locLabel = location ? ` en ${location.trim()}` : '';
       title = `${typeLabel}${locLabel} | Capital Real`;
@@ -202,15 +241,15 @@ export class Properties implements OnInit, OnDestroy {
     this.seoService.setPageSEO({
       title,
       description,
-      keywords: `${type !== 'Todos' ? type.toLowerCase() : 'propiedades'}, bienes raices pereira, comprar ${type.toLowerCase()} pereira`,
-      url: '/propiedades'
+      keywords,
+      url: canonicalPath
     });
 
     if (items.length > 0) {
       this.seoService.setJsonLd({
         '@context': 'https://schema.org',
         '@type': 'ItemList',
-        'name': title,
+        'name': landing?.h1 || title,
         'numberOfItems': this.totalProperties() || items.length,
         'itemListElement': items.map((p, index) => ({
           '@type': 'ListItem',

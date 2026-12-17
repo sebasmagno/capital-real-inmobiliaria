@@ -8,6 +8,7 @@ import { PropertyService, Property } from '../../../core/services/property';
 import { ConfigService } from '../../../core/services/config';
 import { SeoService } from '../../../core/services/seo.service';
 import { buildPropertySlug } from '../../../core/utils/property-slug';
+import { SEO_LANDINGS } from '../../../core/config/seo-landings';
 import { SkeletonProperty } from '../../../shared/components/skeleton-property/skeleton-property';
 import { environment } from '../../../../environments/environment';
 
@@ -40,6 +41,8 @@ export class Home implements OnInit, OnDestroy {
     { label: 'Lotes Rurales', type: 'Lote Rural' },
     { label: 'Fincas', type: 'Finca' }
   ];
+
+  seoLandings = SEO_LANDINGS;
 
   ngOnInit() {
     this.updateSEO();

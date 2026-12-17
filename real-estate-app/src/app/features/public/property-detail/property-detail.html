@@ -63,7 +63,16 @@
       </div>
     </div>
 
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+      <!-- Migas de pan visibles (UX + SEO) -->
+      <nav aria-label="Migas de pan" class="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-500 mb-6 print:hidden">
+        <a routerLink="/" class="hover:text-primary-600 transition-colors">Inicio</a>
+        <span aria-hidden="true">/</span>
+        <a routerLink="/propiedades" class="hover:text-primary-600 transition-colors">Propiedades</a>
+        <span aria-hidden="true">/</span>
+        <span class="text-slate-900 font-semibold truncate max-w-[260px] sm:max-w-md">{{ p.title }}</span>
+      </nav>
+
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-12">
         <!-- Main Details -->
         <div class="lg:col-span-2 space-y-10">
@@ -477,6 +486,62 @@
           </div>
         </div>
       </div>
+
+      <!-- Propiedades Relacionadas (Enlazado Interno SEO + Retención de Usuarios) -->
+      @if (relatedProperties().length > 0) {
+        <section class="mt-16 pt-12 border-t border-slate-200 print:hidden">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+            <div>
+              <h2 class="text-2xl sm:text-3xl font-bold text-slate-900">Propiedades relacionadas</h2>
+              <p class="text-sm text-slate-500 mt-1">Otros inmuebles disponibles que te pueden interesar</p>
+            </div>
+            <a routerLink="/propiedades" class="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-slate-100 hover:bg-primary-600 text-slate-800 hover:text-white font-bold text-xs sm:text-sm transition-colors self-start sm:self-auto">
+              Ver todas las propiedades
+              <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+              </svg>
+            </a>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            @for (rel of relatedProperties(); track rel.id) {
+              <article class="bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 group border border-slate-100 flex flex-col h-full">
+                <a [routerLink]="['/propiedades', getPropertySlug(rel)]" class="relative h-52 overflow-hidden block shrink-0">
+                  <span class="absolute top-3 left-3 z-10 bg-white/95 backdrop-blur px-2.5 py-1 rounded-md text-xs font-bold text-slate-900 shadow-sm uppercase">
+                    {{ rel.status }}
+                  </span>
+                  @if (rel.images[0]?.url; as url) {
+                    <img [src]="url.startsWith('http') ? url : apiUrl.replace('/api', '') + url" [alt]="rel.title" width="600" height="400" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" />
+                  } @else {
+                    <img src="/uploads/placeholder.jpg" [alt]="rel.title" width="600" height="400" loading="lazy" decoding="async" class="w-full h-full object-cover" />
+                  }
+                </a>
+                <div class="p-5 flex flex-col flex-grow">
+                  <p class="text-xl font-bold text-primary-600 mb-1">
+                    {{ (rel.status === 'Alquiler' ? (rel.rentPrice || rel.price) : rel.price) | currency:'COP':'symbol':'1.0-0' }}
+                    @if (rel.status === 'Alquiler') {
+                      <span class="text-xs text-slate-500 font-medium">/mes</span>
+                    }
+                  </p>
+                  <h3 class="text-base font-bold text-slate-900 mb-1.5 line-clamp-2">
+                    <a [routerLink]="['/propiedades', getPropertySlug(rel)]" class="hover:text-primary-600 transition-colors">
+                      {{ rel.title }}
+                    </a>
+                  </h3>
+                  <p class="text-xs text-slate-500 mb-4 truncate">{{ rel.location }}</p>
+                  <a [routerLink]="['/propiedades', getPropertySlug(rel)]"
+                    class="mt-auto w-full min-h-[44px] py-2 px-4 rounded-xl bg-slate-900 hover:bg-primary-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors">
+                    <span>Ver detalle<span class="sr-only"> de {{ rel.title }}</span></span>
+                    <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+                    </svg>
+                  </a>
+                </div>
+              </article>
+            }
+          </div>
+        </section>
+      }
     </div>
   </div>
 

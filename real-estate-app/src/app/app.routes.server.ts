@@ -1,5 +1,11 @@
 import { RenderMode, ServerRoute, PrerenderFallback } from '@angular/ssr';
 import { buildPropertySlug } from './core/utils/property-slug';
+import { SEO_LANDINGS } from './core/config/seo-landings';
+
+const seoLandingServerRoutes: ServerRoute[] = SEO_LANDINGS.map(landing => ({
+  path: landing.slug,
+  renderMode: RenderMode.Prerender
+}));
 
 export const serverRoutes: ServerRoute[] = [
   {
@@ -10,6 +16,7 @@ export const serverRoutes: ServerRoute[] = [
     path: 'propiedades',
     renderMode: RenderMode.Prerender
   },
+  ...seoLandingServerRoutes,
   {
     path: 'agentes',
     renderMode: RenderMode.Prerender

@@ -47,6 +47,12 @@ async function generateSitemap() {
   const staticRoutes = [
     { loc: `${BASE_URL}/`, lastmod: today, changefreq: 'daily', priority: '1.0' },
     { loc: `${BASE_URL}/propiedades`, lastmod: today, changefreq: 'daily', priority: '0.9' },
+    { loc: `${BASE_URL}/apartamentos-en-venta-en-pereira`, lastmod: today, changefreq: 'daily', priority: '0.9' },
+    { loc: `${BASE_URL}/casas-en-venta-en-pereira`, lastmod: today, changefreq: 'daily', priority: '0.9' },
+    { loc: `${BASE_URL}/inmuebles-en-arriendo-en-pereira`, lastmod: today, changefreq: 'daily', priority: '0.9' },
+    { loc: `${BASE_URL}/fincas-en-pereira-y-eje-cafetero`, lastmod: today, changefreq: 'weekly', priority: '0.9' },
+    { loc: `${BASE_URL}/inmuebles-en-dosquebradas`, lastmod: today, changefreq: 'weekly', priority: '0.9' },
+    { loc: `${BASE_URL}/inmuebles-en-armenia-y-quindio`, lastmod: today, changefreq: 'weekly', priority: '0.9' },
     { loc: `${BASE_URL}/agentes`, lastmod: today, changefreq: 'weekly', priority: '0.7' },
     { loc: `${BASE_URL}/contacto`, lastmod: today, changefreq: 'monthly', priority: '0.6' }
   ];
