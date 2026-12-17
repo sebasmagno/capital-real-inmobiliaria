@@ -106,8 +106,12 @@ export class Home implements OnInit, OnDestroy {
       'name': companyName,
       'alternateName': 'Capital Real',
       'url': 'https://www.capitalrealinmobiliaria.com',
-      'logo': 'https://www.capitalrealinmobiliaria.com/favicon.ico',
-      'image': 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9',
+      'logo': 'https://www.capitalrealinmobiliaria.com/favicon-192x192.png',
+      'image': 'https://www.capitalrealinmobiliaria.com/logo-capital-real.png',
+      'sameAs': [
+        'https://www.instagram.com/capitalrealinmobiliaria/',
+        'https://www.facebook.com/profile.php?id=61585776250712'
+      ],
       'description': 'Portal inmobiliario líder en la gestión de propiedades exclusivas en Pereira y el Eje Cafetero.',
       'address': {
         '@type': 'PostalAddress',
